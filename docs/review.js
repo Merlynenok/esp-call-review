@@ -9,9 +9,10 @@ const targetMap = new Map([...document.querySelectorAll('.comment-target')].map(
 const demo = !settings.supabaseUrl || !settings.publishableKey;
 const demoComments = [];
 const nameStorageKey = 'esp-review-comment-author-v2';
-const receiptCache = new Map();
 const visitId = globalThis.crypto?.randomUUID?.();
-let db, authorSession, comments = [], deletable = new Set(), marked, requestId = 0;
+let db, authorSession, comments = [], marked, requestId = 0;
+let currentName = localStorage.getItem(nameStorageKey) ?? '';
+let deleteControls = [];
 
 function el(tag, value) {
   const node = document.createElement(tag);
@@ -78,37 +79,27 @@ async function loadComments(includeDeleted = true) {
     if (rows.length < 500) return result;
   }
 }
-function receiptsFor(accountId) {
-  const key = 'esp-review-posted:' + accountId;
-  if (!receiptCache.has(key)) {
-    let saved = [];
-    try { saved = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch {}
-    receiptCache.set(key, new Set(Array.isArray(saved) ? saved : []));
-  }
-  return { key, ids: receiptCache.get(key) };
+function sameName(left, right) {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
-function updateReceipt(commentId, removing = false) {
-  const accountId = authorSession?.user?.id;
-  if (!accountId || typeof commentId !== 'string') return;
-  const { key, ids } = receiptsFor(accountId);
-  if (removing) ids.delete(commentId);
-  else ids.add(commentId);
-  try { localStorage.setItem(key, JSON.stringify([...ids])); } catch {}
-}
-async function loadDeletable() {
-  if (demo) return new Set(demoComments.filter(row => !row.deleted_at).map(row => row.id));
-  const accountId = authorSession?.user?.id;
-  if (!accountId) return new Set();
-  const owned = new Set(receiptsFor(accountId).ids);
-  try {
-    const response = await db.rpc('esp_review_deletable');
-    const remoteIds = checked(response);
-    for (const id of remoteIds ?? []) owned.add(id);
-  } catch (error) {
-    // A failed ownership lookup must not hide a successful save in this session.
-    if (!missingDeleteMigration(error)) console.warn('Не удалось проверить авторство комментариев.', error);
+function updateName(name) {
+  currentName = name.trim();
+  try { localStorage.setItem(nameStorageKey, currentName); } catch {}
+  for (const { button, author } of deleteControls) {
+    button.hidden = !currentName || !sameName(currentName, author);
   }
-  return owned;
+}
+function authorField() {
+  const person = el('input');
+  person.maxLength = 80;
+  person.required = true;
+  person.autocomplete = 'name';
+  person.placeholder = 'Имя, которое увидят участники';
+  person.value = currentName;
+  person.addEventListener('input', () => updateName(person.value));
+  const label = el('label', 'Имя автора');
+  label.append(person);
+  return { person, label };
 }
 function visibleThreads(rows) {
   const byCommentId = new Map(rows.map(row => [row.id, row]));
@@ -122,6 +113,8 @@ function visibleThreads(rows) {
   return rows.filter(row => visible.has(row.id));
 }
 async function deleteComment(comment, button, currentView) {
+  const author = currentName;
+  if (!author || !sameName(author, comment.author_name)) return;
   if (!window.confirm('Удалить этот комментарий? Ответы в ветке сохранятся.')) return;
   button.disabled = true;
   try {
@@ -129,9 +122,12 @@ async function deleteComment(comment, button, currentView) {
       const row = demoComments.find(row => row.id === comment.id);
       Object.assign(row, { deleted_at: new Date().toISOString(), author_name: 'Удалено', body: 'Комментарий удалён.' });
     } else {
-      const removed = checked(await db.rpc('esp_review_delete', { p_id: comment.id }));
+      const result = await db.rpc('esp_review_delete_as', { p_id: comment.id, p_name: author });
+      if (missingDeleteMigration(result.error)) {
+        throw new Error('Владелец ещё не включил удаление по имени в Supabase.');
+      }
+      const removed = checked(result);
       if (!removed) throw new Error('Комментарий уже удалён или у тебя нет доступа к удалению.');
-      updateReceipt(comment.id, true);
     }
     await show(currentView);
   } catch (error) {
@@ -160,11 +156,11 @@ function threadList(id, currentView, parent = null, depth = 0, index) {
     } else {
       article.append(el('strong', comment.author_name), time, el('p', comment.body),
         action('Ответить', () => show({ mode: 'thread', id, reply: comment })));
-      if (deletable.has(comment.id)) {
-        const remove = action('Удалить', () => deleteComment(comment, remove, currentView));
-        remove.className = 'review-delete';
-        article.append(remove);
-      }
+      const remove = action('Удалить', () => deleteComment(comment, remove, currentView));
+      remove.className = 'review-delete';
+      remove.hidden = !currentName || !sameName(currentName, comment.author_name);
+      deleteControls.push({ button: remove, author: comment.author_name });
+      article.append(remove);
     }
     article.append(threadList(id, currentView, comment.id, depth + 1, tree));
     region.append(article);
@@ -175,20 +171,12 @@ function commentForm(id, parent) {
   const form = el('form');
   form.className = 'review-form';
   if (parent) form.append(el('strong', 'Ответ для ' + parent.author_name));
-  const savedName = localStorage.getItem(nameStorageKey) ?? '';
-  const person = el('input');
-  person.maxLength = 80;
-  person.required = true;
-  person.autocomplete = 'name';
-  person.placeholder = 'Имя, которое увидят участники';
-  person.value = savedName;
+  const { person, label: personLabel } = authorField();
   const message = el('textarea');
   message.required = true;
   message.rows = 3;
   message.maxLength = 2500;
   message.placeholder = 'Текст комментария';
-  const personLabel = el('label', 'Имя автора');
-  personLabel.append(person);
   const messageLabel = el('label', 'Комментарий');
   messageLabel.append(message);
   const submit = el('button', parent ? 'Отправить ответ' : 'Оставить комментарий');
@@ -205,12 +193,11 @@ function commentForm(id, parent) {
           author_name: author, body, created_at: new Date().toISOString() });
       } else {
         await prepareAuthor();
-        const commentId = checked(await db.rpc('esp_review_post', {
+        checked(await db.rpc('esp_review_post', {
           p_target: id, p_parent: parent?.id ?? null, p_name: author, p_body: body,
         }));
-        updateReceipt(commentId);
       }
-      localStorage.setItem(nameStorageKey, author);
+      updateName(author);
       await show({ mode: 'thread', id });
     } catch (error) {
       status.textContent = error.message || 'Комментарий не сохранился. Попробуй ещё раз.';
@@ -223,15 +210,19 @@ async function show(next) {
   const currentRequest = ++requestId;
   status.textContent = 'Загрузка…';
   content.replaceChildren();
+  deleteControls = [];
   byId('review-title').textContent = next.mode === 'all' ? 'Все комментарии' : nameFor(next.id);
   if (!sheet.open) sheet.showModal();
   try {
-    const [allRows, owned] = await Promise.all([loadComments(), loadDeletable()]);
+    const allRows = await loadComments();
     if (currentRequest !== requestId) return;
     const rows = visibleThreads(allRows);
     comments = rows;
-    deletable = owned;
     if (next.mode === 'all') {
+      const user = el('div');
+      user.className = 'review-form';
+      user.append(authorField().label);
+      content.append(user);
       const ids = [...new Set(rows.map(row => row.target_key))];
       if (!ids.length) content.append(el('p', 'Комментариев пока нет.'));
       for (const id of ids) {
