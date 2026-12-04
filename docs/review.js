@@ -8,8 +8,9 @@ const identity = byId('review-identity');
 const targetMap = new Map([...document.querySelectorAll('.comment-target')].map(el => [el.id, el]));
 const demo = !settings.supabaseUrl || !settings.publishableKey;
 const demoComments = [];
+const nameStorageKey = 'esp-review-comment-author-v2';
 const visitId = globalThis.crypto?.randomUUID?.();
-let db, authorSession, comments = [], marked, requestId = 0;
+let db, authorSession, comments = [], deletable = new Set(), marked, requestId = 0;
 
 function el(tag, value) {
   const node = document.createElement(tag);
@@ -60,18 +61,57 @@ function anchor(id) {
   return node;
 }
 
-async function loadComments() {
+function missingDeleteMigration(error) {
+  return ['42703', 'PGRST202', 'PGRST204'].includes(error?.code);
+}
+async function loadComments(includeDeleted = true) {
   if (demo) return [...demoComments];
   const result = [];
+  const columns = 'id,target_key,parent_id,author_name,body,created_at' + (includeDeleted ? ',deleted_at' : '');
   for (let start = 0;; start += 500) {
-    const rows = checked(await db.from('esp_review_comments')
-      .select('id,target_key,parent_id,author_name,body,created_at')
-      .order('created_at').order('id').range(start, start + 499));
+    const response = await db.from('esp_review_comments').select(columns)
+      .order('created_at').order('id').range(start, start + 499);
+    if (includeDeleted && missingDeleteMigration(response.error)) return loadComments(false);
+    const rows = checked(response);
     result.push(...rows);
     if (rows.length < 500) return result;
   }
 }
-function threadList(id, parent = null, depth = 0, index) {
+async function loadDeletable() {
+  if (demo) return new Set(demoComments.filter(row => !row.deleted_at).map(row => row.id));
+  if (!authorSession) return new Set();
+  const response = await db.rpc('esp_review_deletable');
+  if (missingDeleteMigration(response.error)) return new Set();
+  return new Set(checked(response));
+}
+function visibleThreads(rows) {
+  const byCommentId = new Map(rows.map(row => [row.id, row]));
+  const visible = new Set();
+  for (const row of rows) {
+    if (row.deleted_at) continue;
+    for (let current = row; current && !visible.has(current.id); current = byCommentId.get(current.parent_id)) {
+      visible.add(current.id);
+    }
+  }
+  return rows.filter(row => visible.has(row.id));
+}
+async function deleteComment(comment, button, currentView) {
+  if (!window.confirm('Удалить этот комментарий? Ответы в ветке сохранятся.')) return;
+  button.disabled = true;
+  try {
+    if (demo) {
+      const row = demoComments.find(row => row.id === comment.id);
+      Object.assign(row, { deleted_at: new Date().toISOString(), author_name: 'Удалено', body: 'Комментарий удалён.' });
+    } else {
+      const removed = checked(await db.rpc('esp_review_delete', { p_id: comment.id }));
+      if (!removed) throw new Error('Комментарий уже удалён или у тебя нет доступа к удалению.');
+    }
+    await show(currentView);
+  } catch (error) {
+    status.textContent = error.message || 'Не удалось удалить комментарий.';
+  } finally { button.disabled = false; }
+}
+function threadList(id, currentView, parent = null, depth = 0, index) {
   const tree = index ?? comments.reduce((map, row) => {
     if (row.target_key === id) {
       const key = row.parent_id ?? null;
@@ -88,9 +128,18 @@ function threadList(id, parent = null, depth = 0, index) {
     article.id = 'review-comment-' + comment.id;
     const time = el('time', when(comment.created_at));
     time.dateTime = comment.created_at;
-    article.append(el('strong', comment.author_name), time, el('p', comment.body),
-      action('Ответить', () => show({ mode: 'thread', id, reply: comment })),
-      threadList(id, comment.id, depth + 1, tree));
+    if (comment.deleted_at) {
+      article.append(el('p', 'Комментарий удалён.'), time);
+    } else {
+      article.append(el('strong', comment.author_name), time, el('p', comment.body),
+        action('Ответить', () => show({ mode: 'thread', id, reply: comment })));
+      if (deletable.has(comment.id)) {
+        const remove = action('Удалить', () => deleteComment(comment, remove, currentView));
+        remove.className = 'review-delete';
+        article.append(remove);
+      }
+    }
+    article.append(threadList(id, currentView, comment.id, depth + 1, tree));
     region.append(article);
   }
   return region;
@@ -99,28 +148,23 @@ function commentForm(id, parent) {
   const form = el('form');
   form.className = 'review-form';
   if (parent) form.append(el('strong', 'Ответ для ' + parent.author_name));
-  const savedName = localStorage.getItem('esp-review-display-name') ?? '';
+  const savedName = localStorage.getItem(nameStorageKey) ?? '';
   const person = el('input');
   person.maxLength = 80;
   person.required = true;
   person.autocomplete = 'name';
+  person.placeholder = 'Имя, которое увидят участники';
   person.value = savedName;
   const message = el('textarea');
   message.required = true;
   message.rows = 3;
   message.maxLength = 2500;
+  message.placeholder = 'Текст комментария';
   const personLabel = el('label', 'Имя автора');
   personLabel.append(person);
   const messageLabel = el('label', 'Комментарий');
   messageLabel.append(message);
   const submit = el('button', parent ? 'Отправить ответ' : 'Оставить комментарий');
-  if (savedName) {
-    personLabel.hidden = true;
-    form.append(el('span', 'Автор: ' + savedName), action('Сменить имя', () => {
-      personLabel.hidden = false;
-      person.focus();
-    }));
-  }
   form.append(personLabel, messageLabel, submit);
   if (parent) form.append(action('Отменить ответ', () => show({ mode: 'thread', id })));
   form.addEventListener('submit', async event => {
@@ -138,7 +182,7 @@ function commentForm(id, parent) {
           p_target: id, p_parent: parent?.id ?? null, p_name: author, p_body: body,
         }));
       }
-      localStorage.setItem('esp-review-display-name', author);
+      localStorage.setItem(nameStorageKey, author);
       await show({ mode: 'thread', id });
     } catch (error) {
       status.textContent = error.message || 'Комментарий не сохранился. Попробуй ещё раз.';
@@ -154,16 +198,18 @@ async function show(next) {
   byId('review-title').textContent = next.mode === 'all' ? 'Все комментарии' : nameFor(next.id);
   if (!sheet.open) sheet.showModal();
   try {
-    const rows = await loadComments();
+    const [allRows, owned] = await Promise.all([loadComments(), loadDeletable()]);
     if (currentRequest !== requestId) return;
+    const rows = visibleThreads(allRows);
     comments = rows;
+    deletable = owned;
     if (next.mode === 'all') {
       const ids = [...new Set(rows.map(row => row.target_key))];
       if (!ids.length) content.append(el('p', 'Комментариев пока нет.'));
       for (const id of ids) {
         const section = el('section');
         section.className = 'review-thread';
-        section.append(el('h3', nameFor(id)), anchor(id), threadList(id));
+        section.append(el('h3', nameFor(id)), anchor(id), threadList(id, next));
         section.append(action('Открыть обсуждение', () => show({ mode:'thread', id })));
         content.append(section);
       }
@@ -172,9 +218,8 @@ async function show(next) {
       const nav = el('div');
       nav.className = 'review-nav';
       nav.append(anchor(next.id), action('Все комментарии', () => show({ mode:'all' })));
-      content.append(nav, threadList(next.id));
+      content.append(nav, commentForm(next.id, next.reply), threadList(next.id, { mode: 'thread', id: next.id }));
       if (!comments.some(row => row.target_key === next.id)) content.append(el('p', 'Комментариев пока нет.'));
-      content.append(commentForm(next.id, next.reply));
     }
     status.textContent = '';
   } catch (error) {
