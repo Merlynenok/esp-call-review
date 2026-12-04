@@ -9,6 +9,7 @@ const targetMap = new Map([...document.querySelectorAll('.comment-target')].map(
 const demo = !settings.supabaseUrl || !settings.publishableKey;
 const demoComments = [];
 const nameStorageKey = 'esp-review-comment-author-v2';
+const receiptCache = new Map();
 const visitId = globalThis.crypto?.randomUUID?.();
 let db, authorSession, comments = [], deletable = new Set(), marked, requestId = 0;
 
@@ -77,12 +78,37 @@ async function loadComments(includeDeleted = true) {
     if (rows.length < 500) return result;
   }
 }
+function receiptsFor(accountId) {
+  const key = 'esp-review-posted:' + accountId;
+  if (!receiptCache.has(key)) {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(key) ?? '[]'); } catch {}
+    receiptCache.set(key, new Set(Array.isArray(saved) ? saved : []));
+  }
+  return { key, ids: receiptCache.get(key) };
+}
+function updateReceipt(commentId, removing = false) {
+  const accountId = authorSession?.user?.id;
+  if (!accountId || typeof commentId !== 'string') return;
+  const { key, ids } = receiptsFor(accountId);
+  if (removing) ids.delete(commentId);
+  else ids.add(commentId);
+  try { localStorage.setItem(key, JSON.stringify([...ids])); } catch {}
+}
 async function loadDeletable() {
   if (demo) return new Set(demoComments.filter(row => !row.deleted_at).map(row => row.id));
-  if (!authorSession) return new Set();
-  const response = await db.rpc('esp_review_deletable');
-  if (missingDeleteMigration(response.error)) return new Set();
-  return new Set(checked(response));
+  const accountId = authorSession?.user?.id;
+  if (!accountId) return new Set();
+  const owned = new Set(receiptsFor(accountId).ids);
+  try {
+    const response = await db.rpc('esp_review_deletable');
+    const remoteIds = checked(response);
+    for (const id of remoteIds ?? []) owned.add(id);
+  } catch (error) {
+    // A failed ownership lookup must not hide a successful save in this session.
+    if (!missingDeleteMigration(error)) console.warn('Не удалось проверить авторство комментариев.', error);
+  }
+  return owned;
 }
 function visibleThreads(rows) {
   const byCommentId = new Map(rows.map(row => [row.id, row]));
@@ -105,6 +131,7 @@ async function deleteComment(comment, button, currentView) {
     } else {
       const removed = checked(await db.rpc('esp_review_delete', { p_id: comment.id }));
       if (!removed) throw new Error('Комментарий уже удалён или у тебя нет доступа к удалению.');
+      updateReceipt(comment.id, true);
     }
     await show(currentView);
   } catch (error) {
@@ -178,9 +205,10 @@ function commentForm(id, parent) {
           author_name: author, body, created_at: new Date().toISOString() });
       } else {
         await prepareAuthor();
-        checked(await db.rpc('esp_review_post', {
+        const commentId = checked(await db.rpc('esp_review_post', {
           p_target: id, p_parent: parent?.id ?? null, p_name: author, p_body: body,
         }));
+        updateReceipt(commentId);
       }
       localStorage.setItem(nameStorageKey, author);
       await show({ mode: 'thread', id });
