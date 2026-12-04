@@ -1,0 +1,20 @@
+.review-bar{padding:10px 24px;border-top:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.review-bar p{margin:0}.review-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.review-note-line{font-size:13px;color:var(--muted);flex-basis:100%}.review-note-line:empty{display:none}
+.comment-target{cursor:pointer;outline:none}
+.arrow-target{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke}
+.block-target{fill:transparent;stroke:transparent;stroke-width:2;pointer-events:all}
+.arrow-target:hover,.arrow-target:focus-visible,.arrow-target.review-selected{stroke:#2563eb75}
+.block-target:hover,.block-target:focus-visible,.block-target.review-selected{fill:#2563eb19;stroke:#2563eb}
+.review-sheet{color:inherit;width:min(720px,calc(100% - 24px));max-height:86vh;border:1px solid var(--border);border-radius:16px;padding:22px;box-shadow:0 12px 45px #182f4b35}
+.review-sheet::backdrop{background:#12264455}.review-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.review-sheet-head h2{margin:0}.review-close{font-size:22px;line-height:1}.review-sheet p:empty{display:none}
+.review-sheet p{margin:8px 0}.review-nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.review-thread{padding:12px 0;border-top:1px solid var(--border)}.review-thread h3{margin:0 0 8px;font-size:16px}
+.review-comment{padding:9px 10px;margin:6px 0;border-left:2px solid #c8d8ec;background:#f7f9fd}
+.review-comment p{white-space:pre-wrap;overflow-wrap:anywhere}.review-comment time{color:var(--muted);font-size:12px;margin-left:8px}
+.review-replies{padding-left:12px}.review-link{color:#174a93}.review-form,#review-login-form{display:grid;gap:7px;margin:14px 0}
+.review-form textarea,.review-form input,#review-email{font:inherit;padding:8px;border:1px solid #8d9bb0;border-radius:6px;width:100%;box-sizing:border-box}
+.review-form button,#review-login-form button{justify-self:start}.review-form textarea{resize:vertical}
+.login-sheet{width:min(440px,calc(100% - 24px))}
+@media print{.review-bar{display:none}}

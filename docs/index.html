@@ -1,0 +1,1200 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ЕСП · Маршрут входящего звонка</title>
+<style>
+:root{color-scheme:light;--ink:#17243b;--muted:#526177;--border:#d9e1eb;--accent:#4146a0;background:#f4f6fb;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}main{max-width:1720px;margin:auto;padding:clamp(16px,3vw,48px)}
+header{display:grid;gap:7px;margin-bottom:25px}h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,48px);line-height:1.13;letter-spacing:-.04em}h2{font-size:23px;letter-spacing:-.02em}
+.subhead{color:var(--muted);max-width:76ch}.project{font-size:14px;font-weight:700;color:var(--accent)}
+.panel{background:white;border:1px solid var(--border);border-radius:18px;overflow:hidden}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--border)}
+.controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.controls output{min-width:55px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+button{color:var(--ink);font:inherit;background:white;border:1px solid var(--border);border-radius:8px;padding:5px 11px;cursor:pointer}button:hover{background:#eef1fa}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.viewport:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pan-bar{display:flex;align-items:center;gap:12px;padding:8px 18px;background:#f6f7fb;border-bottom:1px solid var(--border);font-size:13px;color:var(--muted)}.pan-bar input{flex:1;min-width:0;margin:0;accent-color:var(--accent);cursor:ew-resize}.pan-bar[hidden]{display:none}.viewport{overflow:auto;background:#fff}.viewport svg{display:block;width:100%;height:auto}.viewport:focus{scroll-margin:20px}
+.legend{display:flex;flex-wrap:wrap;gap:12px 24px;padding:13px 18px;border-top:1px solid var(--border);color:var(--muted);font-size:13px}
+.key{display:inline-flex;align-items:center;gap:8px}.sample{width:24px;border-top:2px solid #334155}.sample.dashed{border-top:2px dashed #5257a6}.sample.grey{width:15px;height:12px;background:#eef0f4;border:1px solid #8994a5;border-radius:3px}
+.sample.incoming{border:1.5px solid #5263a0;border-radius:50%;width:19px;height:19px;display:inline-grid;place-items:center;line-height:1;font-size:12px;color:#334155}.pool-band,.lane-band{fill:#eaf0f9;stroke:#9aa8bb;stroke-width:1.1}.lane-band{fill:#f4f6fb}.crossing-clearance{fill:none;stroke:white;stroke-width:7}.pool,.lane{fill:#fff;stroke:#9aa8bb;stroke-width:1.1}.lane.grey{fill:#f4f5f7}.task,.gateway,.event{fill:#f7f8ff;stroke:#5263a0;stroke-width:1.6}.event{fill:white}.event.end{stroke-width:3}.event.inner{stroke-width:1.2;fill:none}.task.grey,.gateway.grey,.event.grey{fill:#eceff3;stroke:#778599}
+.symbol{fill:white;stroke:#475569;stroke-width:1.2}.handset{stroke:#334155;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.handset.incoming{fill:white}.handset.outgoing{fill:#334155}
+.symbol-line,.cross{fill:none;stroke:#334155;stroke-width:1.6}.sequence,.message{fill:none;stroke-width:1.65}.sequence{stroke:#334155;marker-end:url(#arrow)}
+.message{stroke:#5257a6;stroke-dasharray:6 4;marker-start:url(#message-start);marker-end:url(#message-arrow)}
+svg text{font-family:system-ui,sans-serif;fill:var(--ink)}.node-text{font-size:14px;font-weight:650}.event-label{font-size:12px;font-weight:620}.pool-name{font-size:15px;font-weight:750}.lane-name,.branch,.communication{font-size:12px;font-weight:650}.lane-name,.muted{fill:#515e70}.communication{fill:#4146a0}
+.questions{margin-top:24px;padding:22px clamp(15px,3vw,30px)}ol{padding-left:22px;margin:12px 0 0;max-width:100ch}li{padding-left:5px;margin:11px 0}li p{color:var(--muted)}.scope{color:var(--muted);font-size:14px;padding-top:12px;border-top:1px solid var(--border);margin-top:19px}
+@media print{body{background:white}main{padding:0}.controls,.pan-bar{display:none}.viewport svg{width:100%!important}.panel{break-inside:avoid}}
+.sample.review{width:15px;height:12px;background:#fff2cc;border:1px solid #a36916;border-radius:3px}
+.review-trigger{cursor:pointer;outline:none}
+.review-trigger circle{fill:#fff2cc;stroke:#a36916;stroke-width:1.5}
+.review-trigger:hover circle,.review-trigger:focus-visible circle{fill:#ffe4a0;stroke-width:2.5}
+svg .review-trigger text{fill:#603904;font-size:16px;font-weight:780;pointer-events:none}
+.review-dialog{width:min(440px,calc(100% - 32px));padding:22px;border:1px solid var(--border);border-radius:16px;color:var(--ink);box-shadow:0 12px 40px #17243b30}
+.review-dialog::backdrop{background:#17243b55}
+.review-dialog h2{margin-bottom:8px}.review-dialog form{display:flex;justify-content:flex-end;margin-top:16px}
+
+.pool.role-client{fill:#fff6e8}.pool-band.role-client{fill:#f4dfbb}
+.pool.role-bank,.lane.role-bank{fill:#f1f6ff}.pool-band.role-bank{fill:#dce9ff}.lane-band.role-bank{fill:#e7effe}
+.pool.role-partner{fill:#eef8f1}.pool-band.role-partner{fill:#d7eedf}
+.client-crossing-clearance{fill:none;stroke:#fff6e8;stroke-width:7}
+.pinned-lanes{position:sticky;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}
+.pinned-lanes[hidden]{display:none}
+.viewport .pinned-lanes svg{width:var(--pin-width,98px);max-width:none;box-shadow:2px 0 3px #33415522}
+.sample.screen{background:#e0edff;border:1px solid #4671a4}
+.sfa-demo-button{fill:#dcecff;stroke:#3d6c9e;stroke-width:1.3;pointer-events:all}
+svg .screen-trigger .sfa-demo-label{fill:#16395f;font-size:12px;font-weight:750;pointer-events:none}
+.screen-trigger path{fill:none;stroke:#2c5384;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.screen-trigger:hover .sfa-demo-button,.screen-trigger:focus-visible .sfa-demo-button{fill:#c5ddff;stroke:#2c5384;stroke-width:2}
+.sample.screen{width:15px;height:12px;border-radius:3px}
+@media print{.viewport .pinned-lanes{display:none!important}}
+.feedback-event-icon{fill:none;stroke:#334155;stroke-width:1.25;stroke-linejoin:round}
+
+.sfa-preview{width:min(465px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto}
+.sfa-preview-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sfa-preview-header h2{margin:0}.sfa-preview-header form{margin:0}
+.sfa-preview .sfa-close{padding:1px 9px;font-size:23px;line-height:1.15}
+.sfa-directory-icon{display:inline-grid;place-items:center;gap:6px;padding:8px 14px;background:#fff}
+.sfa-directory-icon img{display:block;width:95px;height:auto}
+.sfa-directory-screen{max-width:402px;margin:0 auto 12px;color:#181818;font:13px/1.3 Arial,sans-serif}
+.sfa-directory-capture{display:block;width:100%;height:auto}
+.sfa-directory-extension{margin:-3px 1.2% 0;padding:10px 1.1% 12px 5.4%;border:1px solid #dedede;border-top:0;background:#fff}
+.sfa-directory-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:53px;padding:9px 10px;border:1px solid #d5d5d5;border-radius:6px}
+.sfa-directory-row strong{font-size:13px}
+.sfa-transfer-button,.sfa-primary{background:#e33126;border:1px solid #c92b22;color:white;font-weight:650}
+.sfa-transfer-button:hover,.sfa-primary:hover{background:#bc251d;color:white}
+.sfa-transfer-button{padding:4px 8px;white-space:nowrap;font-size:12px}
+.sfa-question-dialog form{display:grid;gap:8px}
+.sfa-question-dialog label{font-weight:650}
+.sfa-question-dialog textarea{display:block;width:100%;resize:vertical;min-height:88px;padding:9px 10px;border:1px solid #97a5b8;border-radius:7px;font:inherit;color:var(--ink)}
+.sfa-question-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sfa-question-status{margin:0 0 10px;color:#176044;font-size:14px}
+</style>
+<link rel="stylesheet" href="review.css">
+</head>
+<body>
+<main>
+<header>
+ <p class="project">ЕСП · Телефония</p>
+ <h1>Маршрут входящего звонка</h1>
+ <p class="subhead">Перевод партнёру из голосового бота или оператором банка через SFA-Call.</p>
+</header>
+<section class="panel" aria-labelledby="map-title">
+ <div class="toolbar">
+  <h2 id="map-title">Схема процесса</h2>
+  <div class="controls" aria-label="Масштаб схемы">
+   <button id="smaller" type="button" aria-label="Уменьшить масштаб">−</button>
+   <output id="scale" aria-live="polite"></output>
+   <button id="larger" type="button" aria-label="Увеличить масштаб">+</button>
+   <button id="actual" type="button">100%</button>
+   <button id="fit" type="button">Вся схема</button>
+  </div>
+ </div>
+<div class="review-bar" aria-label="Ревью схемы">
+  <p>Нажми на блок или стрелку, чтобы открыть обсуждение.</p>
+  <div class="review-actions">
+   <button id="review-all" type="button">Все комментарии</button>
+   <button id="review-history" type="button" hidden>История просмотров</button>
+   <button id="review-auth" type="button">Войти</button>
+  </div>
+  <p id="review-identity" class="review-note-line" role="status"></p>
+ </div>
+ <label class="pan-bar" id="pan-bar"><span>Прокрутка по горизонтали</span><input id="pan" type="range" min="0" max="0" step="1" value="0"></label>
+ <div class="viewport" id="viewport" tabindex="0" aria-label="Область просмотра схемы">
+<div class="pinned-lanes" id="pinned-lanes" aria-hidden="true" hidden>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 1330" focusable="false">
+<rect width="98" height="1330" fill="#fff"/><rect x="20" y="20" width="42" height="260" rx="0" class="pool-band role-client"/>
+<text class="pool-name" text-anchor="middle" transform="translate(46 150.0) rotate(-90)">Клиент</text>
+<rect x="20" y="310" width="42" height="782" rx="0" class="pool-band role-bank"/>
+<text class="pool-name" text-anchor="middle" transform="translate(46 701) rotate(-90)">Банк</text>
+<rect x="62" y="310" width="36" height="112" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 366.0) rotate(-90)">Телефония</text>
+<rect x="62" y="422" width="36" height="222" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 533.0) rotate(-90)">Голосовой бот</text>
+<rect x="62" y="644" width="36" height="158" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 723) rotate(-90)">Операторы</text>
+<rect x="62" y="802" width="36" height="130" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 867) rotate(-90)">SFA-Call</text>
+<rect x="62" y="932" width="36" height="160" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 1012) rotate(-90)">Оценка и данные</text>
+<rect x="20" y="1122" width="42" height="190" rx="0" class="pool-band role-partner"/>
+<text class="pool-name" text-anchor="middle" transform="translate(46 1217) rotate(-90)">Партнёр</text>
+</svg></div>
+<svg id="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13920 1330"
+ role="group" aria-labelledby="diagram-title" aria-describedby="diagram-description">
+<title id="diagram-title">Звонок в банк и перевод партнёру</title>
+<desc id="diagram-description">Три пула: клиент, банк и партнёр. Клиент звонит, говорит причину и при предложении перевода сам выбирает: согласиться или попросить оператора банка. Голосовой бот банка ожидает ответ клиента и направляет звонок по выбранному маршруту. Партнёр принимает перевод в общую очередь. Вход по сегментам показан свёрнутым подпроцессом. Если голосового бота нет, бот не понял вопрос или клиент позвал оператора, вызов направляется оператору банка. Клиент получает консультацию оператора банка или партнёра. Оператор банка при необходимости переводит звонок через SFA-Call напрямую или после дозвона до партнёра. SFA-Call передаёт вопрос, ID звонка и согласованные параметры клиента. Партнёр принимает перевод в общую очередь и консультирует клиента. Если после консультации остался вопрос о банковском продукте, партнёр возвращает звонок с вопросом клиента. По сегменту банк направляет звонок боту или оператору. Новый вопрос к партнёру снова запускает предложение перевода.</desc>
+
+<defs>
+ <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L9 5 0 9Z" fill="#334155"/></marker>
+ <marker id="message-arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1L10 6 1 11" fill="none" stroke="#5257a6" stroke-width="1.5"/></marker>
+ <marker id="message-start" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto" markerUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.3" fill="white" stroke="#5257a6" stroke-width="1.5"/></marker>
+</defs>
+<rect x="20" y="20" width="13880" height="260" rx="0" class="pool role-client"/>
+<rect x="20" y="20" width="42" height="260" rx="0" class="pool-band role-client"/>
+<text class="pool-name" text-anchor="middle" transform="translate(46 150.0) rotate(-90)">Клиент</text>
+<rect x="20" y="310" width="13880" height="782" rx="0" class="pool role-bank"/>
+<rect x="20" y="310" width="42" height="782" rx="0" class="pool-band role-bank"/>
+<text class="pool-name" text-anchor="middle" transform="translate(46 701) rotate(-90)">Банк</text>
+<rect x="62" y="310" width="13838" height="112" rx="0" class="lane role-bank"/>
+<rect x="62" y="310" width="36" height="112" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 366.0) rotate(-90)">Телефония</text>
+<rect x="62" y="422" width="13838" height="222" rx="0" class="lane role-bank"/>
+<rect x="62" y="422" width="36" height="222" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 533.0) rotate(-90)">Голосовой бот</text>
+<rect x="62" y="644" width="13838" height="158" rx="0" class="lane role-bank"/>
+<rect x="62" y="644" width="36" height="158" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 723) rotate(-90)">Операторы</text>
+<rect x="62" y="802" width="13838" height="130" rx="0" class="lane role-bank"/>
+<rect x="62" y="802" width="36" height="130" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 867) rotate(-90)">SFA-Call</text>
+<rect x="62" y="932" width="13838" height="160" rx="0" class="lane role-bank"/>
+<rect x="62" y="932" width="36" height="160" rx="0" class="lane-band role-bank"/>
+<text class="lane-name" text-anchor="middle" transform="translate(85 1012) rotate(-90)">Оценка и данные</text>
+<rect x="20" y="1122" width="13880" height="190" rx="0" class="pool role-partner"/>
+<rect x="20" y="1122" width="42" height="190" rx="0" class="pool-band role-partner"/>
+<text class="pool-name" text-anchor="middle" transform="translate(46 1217) rotate(-90)">Партнёр</text>
+<path d="M131 115H160" class="sequence"/>
+<path d="M340 115H400" class="sequence"/>
+<path d="M1000 115H1065" class="sequence"/>
+<path d="M1245 115H1357" class="sequence"/>
+<path d="M3410 115H3537" class="sequence"/>
+<path d="M3583 115H3730" class="sequence"/>
+<path d="M3560 138V224H4015" class="sequence"/>
+<path d="M3920 115H3950V45H8260V191" class="sequence"/>
+<path d="M4205 224H4780" class="sequence"/>
+<path d="M266 366H330" class="sequence"/>
+<path d="M540 366H637" class="sequence"/>
+<path d="M683 366H762V474H820" class="sequence"/>
+<path d="M660 389V750H4640V738" class="sequence"/>
+<path d="M1000 474H1065" class="sequence"/>
+<path d="M1245 474H1337" class="sequence"/>
+<path d="M1383 474H1505" class="sequence"/>
+<path d="M1360 497V705H4550" class="sequence"/>
+<path d="M3410 474H3507" class="sequence"/>
+<path d="M3553 474H3809" class="sequence"/>
+<path d="M3530 497V572H4094" class="sequence"/>
+<path d="M3841 474H3905" class="sequence"/>
+<path d="M4045 474H4064" class="sequence"/>
+<path d="M4126 572H4220" class="sequence"/>
+<path d="M4410 572H4460V658H4680V672" class="sequence"/>
+<path d="M4730 705H4780" class="sequence"/>
+<path d="M4306 1190H7580" class="sequence"/>
+
+<path d="M4000 564V580 M4000 697V713 M4000 742V758" class="crossing-clearance"/>
+<path d="M250 148V350" class="message"/>
+<path d="M900 441V148" class="message"/>
+<path d="M1155 148V441" class="message"/>
+<path d="M3320 441V148" class="message"/>
+<path d="M3825 148V458" class="message"/>
+<path d="M4110 257V556" class="message"/>
+<path d="M4000 507V1110H4290V1174" class="message"/>
+<circle cx="115" cy="115" r="16" class="event"/>
+<rect x="160" y="82" width="180" height="66" rx="11" class="task"/>
+<text x="250.0" y="120.0" class="node-text" text-anchor="middle"><tspan x="250.0" dy="0">Позвонить в банк</tspan></text>
+<rect x="820" y="82" width="180" height="66" rx="11" class="task"/>
+<text x="910.0" y="120.0" class="node-text" text-anchor="middle"><tspan x="910.0" dy="0">Услышать вопрос бота</tspan></text>
+<rect x="1065" y="82" width="180" height="66" rx="11" class="task"/>
+<text x="1155.0" y="120.0" class="node-text" text-anchor="middle"><tspan x="1155.0" dy="0">Назвать причину звонка</tspan></text>
+<rect x="3230" y="82" width="180" height="66" rx="11" class="task"/>
+<text x="3320" y="111.0" class="node-text" text-anchor="middle"><tspan x="3320" dy="0">Услышать предложение</tspan><tspan x="3320" dy="18">перевода</tspan></text>
+<path d="M3560 92l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M3554 109l12 12 m0 -12l-12 12" class="cross"/>
+<text x="3560" y="79" class="branch" text-anchor="middle"><tspan x="3560" dy="0">Согласен на перевод?</tspan></text>
+<text x="3653" y="104" class="branch" text-anchor="middle"><tspan x="3653" dy="0">Да</tspan></text>
+<text x="3760" y="213" class="branch" text-anchor="middle"><tspan x="3760" dy="0">Нет</tspan></text>
+<rect x="3730" y="82" width="190" height="66" rx="11" class="task"/>
+<text x="3825" y="120.0" class="node-text" text-anchor="middle"><tspan x="3825" dy="0">Согласиться на перевод</tspan></text>
+<rect x="4015" y="191" width="190" height="66" rx="11" class="task"/>
+<text x="4110" y="220.0" class="node-text" text-anchor="middle"><tspan x="4110" dy="0">Попросить оператора</tspan><tspan x="4110" dy="18">банка</tspan></text>
+<circle cx="250" cy="366" r="16" class="event"/>
+<path transform="translate(241 357) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<text x="250" y="403" class="event-label" text-anchor="middle"><tspan x="250" dy="0">Входящий звонок</tspan></text>
+<rect x="330" y="333" width="210" height="66" rx="11" class="task grey"/>
+<text x="435.0" y="357.0" class="node-text" text-anchor="middle"><tspan x="435.0" dy="0">Вход по правилам</tspan><tspan x="435.0" dy="18">сегмента</tspan></text>
+<rect x="429.0" y="383" width="12" height="12" rx="0" class="symbol"/>
+<path d="M431.0 389h8 m-4 -4v8" class="symbol-line"/>
+<path d="M660 343l23 23 -23 23 -23 -23z" class="gateway grey"/>
+<path d="M654 360l12 12 m0 -12l-12 12" class="cross"/>
+<text x="660" y="330" class="branch muted" text-anchor="middle"><tspan x="660" dy="0">На голосового бота?</tspan></text>
+<text x="715" y="354" class="branch" text-anchor="middle">Да</text>
+<text x="675" y="448" class="branch" text-anchor="start">Нет</text>
+<rect x="820" y="441" width="180" height="66" rx="11" class="task"/>
+<text x="910.0" y="479.0" class="node-text" text-anchor="middle"><tspan x="910.0" dy="0">Спросить причину</tspan></text>
+<rect x="1065" y="441" width="180" height="66" rx="11" class="task"/>
+<text x="1155.0" y="470.0" class="node-text" text-anchor="middle"><tspan x="1155.0" dy="0">Получить причину</tspan><tspan x="1155.0" dy="18">звонка</tspan></text>
+<path d="M1360 451l23 23 -23 23 -23 -23z" class="gateway"/>
+
+<path d="M1354 468l12 12 m0 -12l-12 12" class="cross"/>
+<text x="1360" y="438" class="branch" text-anchor="middle"><tspan x="1360" dy="0">Нужен партнёр?</tspan></text>
+<text x="1466" y="463" class="branch" text-anchor="middle">Да</text>
+<text x="1374" y="535" class="branch" text-anchor="start">Нет</text>
+<rect x="3230" y="441" width="180" height="66" rx="11" class="task"/>
+<text x="3320" y="479.0" class="node-text" text-anchor="middle"><tspan x="3320" dy="0">Предложить перевод</tspan></text>
+<path d="M3530 451l23 23 -23 23 -23 -23z" class="gateway"/>
+<circle cx="3530" cy="474" r="13" class="symbol-line"/><circle cx="3530" cy="474" r="10" class="symbol-line"/><path d="M3530 467l7 5 -3 8h-8l-3 -8z" class="symbol-line"/>
+<text x="3530" y="438" class="branch" text-anchor="middle"><tspan x="3530" dy="0">Ожидать ответ клиента</tspan></text>
+<circle cx="3825" cy="474" r="16" class="event"/>
+<circle cx="3825" cy="474" r="12.5" class="event inner"/>
+<path transform="translate(3816 465) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<text x="3825" y="511" class="event-label" text-anchor="middle"><tspan x="3825" dy="0">Согласие получено</tspan></text>
+<rect x="3905" y="441" width="140" height="66" rx="11" class="task"/>
+<text x="3975" y="470.0" class="node-text" text-anchor="middle"><tspan x="3975" dy="0">Перевести вызов</tspan><tspan x="3975" dy="18">партнёру</tspan></text>
+<circle cx="4080" cy="474" r="16" class="event end"/>
+<text x="4080" y="511" class="event-label" text-anchor="middle"><tspan x="4080" dy="0">Перевод</tspan><tspan x="4080" dy="18">начат</tspan></text>
+<circle cx="4110" cy="572" r="16" class="event"/>
+<circle cx="4110" cy="572" r="12.5" class="event inner"/>
+<path transform="translate(4101 563) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<text x="4110" y="609" class="event-label" text-anchor="middle"><tspan x="4110" dy="0">Просьба остаться</tspan><tspan x="4110" dy="18">в банке получена</tspan></text>
+<rect x="4220" y="539" width="190" height="66" rx="11" class="task"/>
+<text x="4315" y="568.0" class="node-text" text-anchor="middle"><tspan x="4315" dy="0">Направить вызов</tspan><tspan x="4315" dy="18">оператору банка</tspan></text>
+<rect x="4550" y="672" width="180" height="66" rx="11" class="task"/>
+<text x="4640" y="710" class="node-text" text-anchor="middle">Принять вызов</text>
+<circle cx="4290" cy="1190" r="16" class="event"/>
+<path transform="translate(4281 1181) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<text x="4290" y="1227" class="event-label" text-anchor="middle"><tspan x="4290" dy="0">Вызов поступил</tspan></text>
+<text x="264" y="300" class="communication" text-anchor="start"><tspan x="264" dy="0">Звонок</tspan></text>
+<text x="915" y="300" class="communication" text-anchor="start"><tspan x="915" dy="0">Вопрос бота</tspan></text>
+<text x="1170" y="300" class="communication" text-anchor="start"><tspan x="1170" dy="0">Причина звонка</tspan></text>
+<text x="3335" y="300" class="communication" text-anchor="start"><tspan x="3335" dy="0">Предложение перевода</tspan></text>
+<text x="3840" y="300" class="communication" text-anchor="start"><tspan x="3840" dy="0">Согласие</tspan></text>
+<text x="4125" y="300" class="communication" text-anchor="start"><tspan x="4125" dy="0">Просьба остаться в банке</tspan></text>
+<text x="4016" y="1106" class="communication" text-anchor="start"><tspan x="4016" dy="0">Перевод вызова</tspan></text>
+<path d="M4970 705H5027" class="sequence"/>
+<path d="M5050 728V758H5124" class="sequence"/>
+<path d="M5073 705H5180" class="sequence"/>
+<path d="M5370 705H5410" class="sequence"/>
+<path d="M5815 738V856" class="sequence"/>
+<path d="M5920 889H5962" class="sequence"/>
+<path d="M6008 889H7030" class="sequence"/>
+<path d="M5985 866V705H6120" class="sequence"/>
+<path d="M6320 705H6392" class="sequence"/>
+<path d="M6438 705H7100V856" class="sequence"/>
+<path d="M6415 728V761H6510" class="sequence"/>
+<path d="M7250 889H7324" class="sequence"/>
+<path d="M7206 1267H7660V1223" class="sequence"/>
+<path d="M7770 1190H7837" class="sequence"/>
+<path d="M7883 1190H7960" class="sequence"/>
+<path d="M7860 1213V1250H8260V1223" class="sequence"/>
+<path d="M8170 1190H8230" class="sequence"/>
+<path d="M8410 1190H8480" class="sequence"/>
+<path d="M7190 1182V1198" class="crossing-clearance"/><path d="M7190 922V1251" class="message"/>
+<rect x="4780" y="672" width="190" height="66" rx="11" class="task"/>
+<text x="4875" y="701" class="node-text" text-anchor="middle"><tspan x="4875" dy="0">Проконсультировать</tspan><tspan x="4875" dy="18">клиента</tspan></text>
+<path d="M5050 682l23 23 -23 23 -23 -23z" class="gateway"/><path d="M5044 699l12 12 m0 -12l-12 12" class="cross"/>
+<text x="5050" y="668" class="branch" text-anchor="middle"><tspan x="5050" dy="0">Нужен партнёр?</tspan></text>
+<text x="5125" y="693" class="branch" text-anchor="middle"><tspan x="5125" dy="0">Да</tspan></text>
+<text x="5080" y="749" class="branch" text-anchor="middle"><tspan x="5080" dy="0">Нет</tspan></text>
+<circle cx="5140" cy="758" r="16" class="event end"/>
+<text x="5140" y="794" class="event-label" text-anchor="middle"><tspan x="5140" dy="0">Консультация банка</tspan></text>
+<rect x="5710" y="856" width="210" height="66" rx="11" class="task"/>
+<text x="5815" y="885" class="node-text" text-anchor="middle"><tspan x="5815" dy="0">Добавить ID звонка</tspan><tspan x="5815" dy="18">и параметры клиента</tspan></text>
+
+<path d="M5985 866l23 23 -23 23 -23 -23z" class="gateway"/><path d="M5979 883l12 12 m0 -12l-12 12" class="cross"/>
+<text x="5985" y="852" class="branch" text-anchor="middle"><tspan x="5985" dy="0">Сначала дозвониться?</tspan></text>
+
+<text x="6055" y="878" class="branch" text-anchor="middle"><tspan x="6055" dy="0">Нет</tspan></text>
+<text x="6002" y="742" class="branch" text-anchor="middle"><tspan x="6002" dy="0">Да</tspan></text>
+<rect x="6120" y="672" width="200" height="66" rx="11" class="task"/>
+<text x="6220" y="701" class="node-text" text-anchor="middle"><tspan x="6220" dy="0">Дозвониться</tspan><tspan x="6220" dy="18">до партнёра</tspan></text>
+<path d="M6415 682l23 23 -23 23 -23 -23z" class="gateway"/><path d="M6409 699l12 12 m0 -12l-12 12" class="cross"/>
+<text x="6415" y="668" class="branch" text-anchor="middle"><tspan x="6415" dy="0">Дозвонились?</tspan></text>
+<text x="6490" y="693" class="branch" text-anchor="middle"><tspan x="6490" dy="0">Да</tspan></text>
+<text x="6460" y="749" class="branch" text-anchor="middle"><tspan x="6460" dy="0">Нет</tspan></text>
+<rect x="7030" y="856" width="220" height="66" rx="11" class="task"/>
+<text x="7140" y="885" class="node-text" text-anchor="middle"><tspan x="7140" dy="0">Перевести звонок</tspan><tspan x="7140" dy="18">и передать контекст</tspan></text>
+<circle cx="7340" cy="889" r="16" class="event end"/>
+<text x="7340" y="925" class="event-label" text-anchor="middle"><tspan x="7340" dy="0">Перевод начат</tspan></text>
+<text x="7205" y="1110" class="communication" text-anchor="start"><tspan x="7205" dy="0">Звонок и контекст трансфера</tspan></text>
+<circle cx="7190" cy="1267" r="16" class="event"/>
+<text x="7190" y="1303" class="event-label" text-anchor="middle"><tspan x="7190" dy="0">Звонок и контекст получены</tspan></text>
+<path transform="translate(7181 1258) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<rect x="7580" y="1157" width="190" height="66" rx="11" class="task"/>
+<text x="7675" y="1186" class="node-text" text-anchor="middle"><tspan x="7675" dy="0">Поставить вызов</tspan><tspan x="7675" dy="18">в общую очередь</tspan></text>
+<path d="M7860 1167l23 23 -23 23 -23 -23z" class="gateway"/><path d="M7854 1184l12 12 m0 -12l-12 12" class="cross"/>
+<text x="7860" y="1153" class="branch" text-anchor="middle"><tspan x="7860" dy="0">Перевод из SFA-Call?</tspan></text>
+<text x="7920" y="1178" class="branch" text-anchor="middle"><tspan x="7920" dy="0">Да</tspan></text>
+<text x="7890" y="1259" class="branch" text-anchor="middle"><tspan x="7890" dy="0">Нет</tspan></text>
+<rect x="7960" y="1157" width="210" height="66" rx="11" class="task"/>
+<text x="8065" y="1186" class="node-text" text-anchor="middle"><tspan x="8065" dy="0">Определить клиента</tspan><tspan x="8065" dy="18">и его вопрос</tspan></text>
+<rect x="8230" y="1157" width="180" height="66" rx="11" class="task"/>
+<text x="8320" y="1186" class="node-text" text-anchor="middle"><tspan x="8320" dy="0">Проконсультировать</tspan><tspan x="8320" dy="18">клиента</tspan></text>
+<path d="M570 115H627" class="sequence"/>
+<path d="M673 115H820" class="sequence"/>
+<path d="M650 138V267H4830V257" class="sequence"/>
+<path d="M1403 115H3230" class="sequence"/>
+<path d="M3550 176H3570" class="client-crossing-clearance"/>
+<path d="M1380 138V183H1607" class="sequence"/>
+<path d="M4980 224H5087" class="sequence"/>
+<path d="M5133 224H5284" class="sequence"/>
+<path d="M5110 201V115H5230" class="sequence"/>
+<path d="M8420 224H8480" class="sequence"/>
+<path d="M4930 672V257" class="message"/>
+<path d="M8360 1157V257" class="message"/>
+<rect x="400" y="82" width="170" height="66" rx="11" class="task"/>
+<text x="485.0" y="120" text-anchor="middle" class="node-text"><tspan x="485.0" dy="0">Дождаться ответа</tspan></text>
+<path d="M650 92l23 23 -23 23 -23 -23z" class="gateway"/><path d="M644 109l12 12 m0 -12l-12 12" class="cross"/>
+<text x="650" y="77" text-anchor="middle" class="branch"><tspan x="650" dy="0">Ответил бот?</tspan></text>
+<text x="735" y="104" text-anchor="middle" class="branch"><tspan x="735" dy="0">Да</tspan></text>
+<text x="666" y="200" text-anchor="middle" class="branch"><tspan x="666" dy="0">Нет</tspan></text>
+<path d="M1380 92l23 23 -23 23 -23 -23z" class="gateway"/><path d="M1374 109l12 12 m0 -12l-12 12" class="cross"/>
+<text x="1380" y="77" text-anchor="middle" class="branch"><tspan x="1380" dy="0">Бот предложил перевод?</tspan></text>
+<text x="1465" y="104" text-anchor="middle" class="branch"><tspan x="1465" dy="0">Да</tspan></text>
+<text x="1410" y="165" text-anchor="middle" class="branch"><tspan x="1410" dy="0">Нет</tspan></text>
+<rect x="4780" y="191" width="200" height="66" rx="11" class="task"/>
+<text x="4880" y="220" text-anchor="middle" class="node-text"><tspan x="4880" dy="0">Получить консультацию</tspan><tspan x="4880" dy="18">оператора банка</tspan></text>
+<path d="M5110 201l23 23 -23 23 -23 -23z" class="gateway"/><path d="M5104 218l12 12 m0 -12l-12 12" class="cross"/>
+<text x="5110" y="186" text-anchor="middle" class="branch"><tspan x="5110" dy="0">Предложен перевод?</tspan></text>
+<text x="5198" y="214" text-anchor="middle" class="branch"><tspan x="5198" dy="0">Нет</tspan></text>
+<text x="5134" y="161" text-anchor="middle" class="branch"><tspan x="5134" dy="0">Да</tspan></text>
+<circle cx="5300" cy="224" r="16" class="event end"/>
+<rect x="8230" y="191" width="190" height="66" rx="11" class="task"/>
+<text x="8325" y="220" text-anchor="middle" class="node-text"><tspan x="8325" dy="0">Получить консультацию</tspan><tspan x="8325" dy="18">оператора партнёра</tspan></text>
+
+<path d="M5420 115H5537" class="sequence"/>
+<path d="M5583 115H5710" class="sequence"/>
+<path d="M5560 138V224H5710" class="sequence"/>
+<path d="M5890 224H5954" class="sequence"/>
+<path d="M5890 115H6050" class="sequence"/>
+<path d="M5200 63V102H5230" class="sequence"/>
+<path d="M5575 705H5617" class="sequence"/>
+<path d="M5663 705H5710" class="sequence"/>
+<path d="M5640 728V761H5729" class="sequence"/>
+<path d="M5134 684V689H5180" class="sequence"/>
+<path d="M8680 224H8740" class="sequence"/>
+<path d="M8930 224H8977" class="sequence"/>
+<path d="M9000 201V145H11880V191" class="sequence"/>
+<path d="M9023 224H9207" class="sequence"/>
+<path d="M9253 224H9530" class="sequence"/>
+<path d="M9230 247V264H9364" class="sequence"/>
+<path d="M9720 224H10830" class="sequence"/>
+<path d="M8680 1190H8740" class="sequence"/>
+<path d="M8930 1190H8977" class="sequence"/>
+<path d="M9000 1213V1270H9185V1300H11860V1223" class="sequence"/>
+<path d="M9023 1190H9207" class="sequence"/>
+<path d="M9253 1190H9530" class="sequence"/>
+<path d="M9230 1213V1252H9394" class="sequence"/>
+<path d="M9740 1190H11750" class="sequence"/>
+<path d="M8200 1158V1174H8230" class="sequence"/>
+<path d="M9996 366H10197" class="sequence"/>
+<path d="M10243 366H10290V474H10350" class="sequence"/>
+<path d="M10220 389V705H10830" class="sequence"/>
+<path d="M10555 474H10647" class="sequence"/>
+<path d="M10693 474H10760" class="sequence"/>
+<path d="M10670 497V592H10730" class="sequence"/>
+<path d="M10935 625V672" class="sequence"/>
+<path d="M11040 474H11108" class="sequence"/>
+<path d="M11060 705H11134" class="sequence"/>
+<path d="M11556 366H11634" class="sequence"/>
+<path d="M11030 224H11147" class="sequence"/>
+<path d="M11193 224H11340" class="sequence"/>
+<path d="M11170 247V267H11850V257" class="sequence"/>
+<path d="M11570 224H11624" class="sequence"/>
+<path d="M8390 181V191" class="sequence"/>
+<path d="M5340 672V148" class="message"/>
+<path d="M5780 148V315H5455V672" class="message"/>
+<path d="M5820 257V338H5525V672" class="message"/>
+<path d="M8570 1157V257" class="message"/>
+<path d="M8840 257V1157" class="message"/>
+<path d="M9680 1157V1105H9980V382" class="message"/>
+<path d="M10910 441V257" class="message"/>
+<path d="M10970 672V257" class="message"/>
+<path d="M11540 257V350" class="message"/>
+<rect x="5230" y="82" width="190" height="66" rx="11" class="task"/>
+<text x="5325" y="111.5" text-anchor="middle" class="node-text"><tspan x="5325" dy="0">Получить предложение</tspan><tspan x="5325" dy="17">перевода</tspan></text>
+<path d="M5560 92l23 23 -23 23 -23 -23z" class="gateway"/><path d="M5554 109l12 12 m0 -12l-12 12" class="cross"/>
+<text x="5560" y="77" text-anchor="middle" class="branch"><tspan x="5560" dy="0">Согласен на перевод?</tspan></text>
+<text x="5640" y="103" text-anchor="middle" class="branch"><tspan x="5640" dy="0">Да</tspan></text>
+<text x="5630" y="213" text-anchor="middle" class="branch"><tspan x="5630" dy="0">Нет</tspan></text>
+<rect x="5710" y="82" width="180" height="66" rx="11" class="task"/>
+<text x="5800" y="120.0" text-anchor="middle" class="node-text"><tspan x="5800" dy="0">Согласиться на перевод</tspan></text>
+<rect x="5710" y="191" width="180" height="66" rx="11" class="task"/>
+<text x="5800" y="229.0" text-anchor="middle" class="node-text"><tspan x="5800" dy="0">Отказаться от перевода</tspan></text>
+<circle cx="5970" cy="224" r="16" class="event end"/>
+<circle cx="5200" cy="47" r="16" class="event"/>
+<circle cx="5200" cy="47" r="12.5" class="event inner"/><path d="M5192 44h8v-4l8 7-8 7v-4h-8z" fill="#fff" stroke="#334155" stroke-width="1"/><text x="5200" y="23" text-anchor="middle" class="event-label">Трансфер</text>
+<rect x="5180" y="672" width="190" height="66" rx="11" class="task"/>
+<text x="5275" y="701.5" text-anchor="middle" class="node-text"><tspan x="5275" dy="0">Предложить перевод</tspan><tspan x="5275" dy="17">партнёру</tspan></text>
+<rect x="5410" y="672" width="165" height="66" rx="11" class="task"/>
+<text x="5492.5" y="701.5" text-anchor="middle" class="node-text"><tspan x="5492.5" dy="0">Получить ответ</tspan><tspan x="5492.5" dy="17">клиента</tspan></text>
+<path d="M5640 682l23 23 -23 23 -23 -23z" class="gateway"/><path d="M5634 699l12 12 m0 -12l-12 12" class="cross"/>
+<text x="5640" y="667" text-anchor="middle" class="branch"><tspan x="5640" dy="0">Клиент согласился?</tspan></text>
+<text x="5686" y="693" text-anchor="middle" class="branch"><tspan x="5686" dy="0">Да</tspan></text>
+<text x="5660" y="752" text-anchor="middle" class="branch"><tspan x="5660" dy="0">Нет</tspan></text>
+<circle cx="5745" cy="761" r="16" class="event end"/>
+<text x="5745" y="797" text-anchor="middle" class="event-label"><tspan x="5745" dy="0">Перевод отклонён</tspan></text>
+<circle cx="5134" cy="668" r="16" class="event"/>
+<circle cx="5134" cy="668" r="12.5" class="event inner"/><path d="M5126 665h8v-4l8 7-8 7v-4h-8z" fill="#fff" stroke="#334155" stroke-width="1"/><text x="5134" y="649" text-anchor="middle" class="event-label">Трансфер</text>
+<rect x="5710" y="650" width="210" height="88" rx="11" class="task"/>
+<text x="5815" y="672" text-anchor="middle" class="node-text"><tspan x="5815" dy="0">Оформить трансфер</tspan><tspan x="5815" dy="17">в SFA-Call</tspan></text>
+<rect x="8480" y="1157" width="200" height="66" rx="11" class="task"/>
+<text x="8580" y="1186.5" text-anchor="middle" class="node-text"><tspan x="8580" dy="0">Спросить, остались ли</tspan><tspan x="8580" dy="17">ещё вопросы</tspan></text>
+<rect x="8740" y="1157" width="190" height="66" rx="11" class="task"/>
+<text x="8835" y="1195" text-anchor="middle" class="node-text"><tspan x="8835" dy="0">Получить ответ клиента</tspan></text>
+<path d="M9000 1167l23 23 -23 23 -23 -23z" class="gateway"/><path d="M8994 1184l12 12 m0 -12l-12 12" class="cross"/>
+<text x="9000" y="1152" text-anchor="middle" class="branch"><tspan x="9000" dy="0">Остались вопросы?</tspan></text>
+<text x="9090" y="1178" text-anchor="middle" class="branch"><tspan x="9090" dy="0">Да</tspan></text>
+<text x="9045" y="1259" text-anchor="middle" class="branch"><tspan x="9045" dy="0">Нет</tspan></text>
+<path d="M9230 1167l23 23 -23 23 -23 -23z" class="gateway"/><path d="M9224 1184l12 12 m0 -12l-12 12" class="cross"/>
+<text x="9230" y="1152" text-anchor="middle" class="branch"><tspan x="9230" dy="0">Вопрос о продукте банка?</tspan></text>
+<text x="9370" y="1178" text-anchor="middle" class="branch"><tspan x="9370" dy="0">Да</tspan></text>
+<text x="9280" y="1241" text-anchor="middle" class="branch"><tspan x="9280" dy="0">Нет</tspan></text>
+<circle cx="9410" cy="1252" r="16" class="event"/>
+<circle cx="9410" cy="1252" r="12.5" class="event inner"/><path d="M9402 1249h8v-4l8 7-8 7v-4h-8z" fill="#334155" stroke="#334155" stroke-width="1"/>
+<text x="9410" y="1288" text-anchor="middle" class="event-label"><tspan x="9410" dy="0">Консультация</tspan></text>
+<circle cx="8200" cy="1142" r="16" class="event"/>
+<circle cx="8200" cy="1142" r="12.5" class="event inner"/><path d="M8192 1139h8v-4l8 7-8 7v-4h-8z" fill="#fff" stroke="#334155" stroke-width="1"/><text x="8160" y="1136" text-anchor="middle" class="event-label">Консультация</text>
+<rect x="9530" y="1157" width="210" height="66" rx="11" class="task"/>
+<text x="9635" y="1186.5" text-anchor="middle" class="node-text"><tspan x="9635" dy="0">Оформить трансфер в банк</tspan><tspan x="9635" dy="17">и указать вопрос клиента</tspan></text>
+<rect x="8480" y="191" width="200" height="66" rx="11" class="task"/>
+<text x="8580" y="220.5" text-anchor="middle" class="node-text"><tspan x="8580" dy="0">Услышать вопрос</tspan><tspan x="8580" dy="17">о продолжении</tspan></text>
+<rect x="8740" y="191" width="190" height="66" rx="11" class="task"/>
+<text x="8835" y="220.5" text-anchor="middle" class="node-text"><tspan x="8835" dy="0">Сообщить, есть ли</tspan><tspan x="8835" dy="17">ещё вопросы</tspan></text>
+<path d="M9000 201l23 23 -23 23 -23 -23z" class="gateway"/><path d="M8994 218l12 12 m0 -12l-12 12" class="cross"/>
+<text x="9000" y="186" text-anchor="middle" class="branch"><tspan x="9000" dy="0">Есть ещё вопросы?</tspan></text>
+<text x="9050" y="134" text-anchor="middle" class="branch"><tspan x="9050" dy="0">Нет</tspan></text>
+<text x="9080" y="213" text-anchor="middle" class="branch"><tspan x="9080" dy="0">Да</tspan></text>
+<path d="M9230 201l23 23 -23 23 -23 -23z" class="gateway"/><path d="M9224 218l12 12 m0 -12l-12 12" class="cross"/>
+<text x="9230" y="186" text-anchor="middle" class="branch"><tspan x="9230" dy="0">Вопрос о продукте банка?</tspan></text>
+<text x="9365" y="213" text-anchor="middle" class="branch"><tspan x="9365" dy="0">Да</tspan></text>
+<text x="9268" y="258" text-anchor="middle" class="branch"><tspan x="9268" dy="0">Нет</tspan></text>
+<circle cx="9380" cy="264" r="16" class="event"/>
+<circle cx="9380" cy="264" r="12.5" class="event inner"/><path d="M9372 261h8v-4l8 7-8 7v-4h-8z" fill="#334155" stroke="#334155" stroke-width="1"/><text x="9425" y="270" text-anchor="middle" class="event-label">Консультация</text>
+<circle cx="8390" cy="165" r="16" class="event"/>
+<circle cx="8390" cy="165" r="12.5" class="event inner"/><path d="M8382 162h8v-4l8 7-8 7v-4h-8z" fill="#fff" stroke="#334155" stroke-width="1"/><text x="8440" y="169" text-anchor="middle" class="event-label">Консультация</text>
+<rect x="9530" y="191" width="190" height="66" rx="11" class="task"/>
+<text x="9625" y="220.5" text-anchor="middle" class="node-text"><tspan x="9625" dy="0">Продолжить разговор</tspan><tspan x="9625" dy="17">с банком</tspan></text>
+<circle cx="9980" cy="366" r="16" class="event"/>
+<path transform="translate(9971 357) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<text x="9980" y="402" text-anchor="middle" class="event-label"><tspan x="9980" dy="0">Перевод из партнёра</tspan><tspan x="9980" dy="17">с вопросом клиента</tspan></text>
+<path d="M10220 343l23 23 -23 23 -23 -23z" class="gateway"/><path d="M10214 360l12 12 m0 -12l-12 12" class="cross"/>
+<text x="10220" y="328" text-anchor="middle" class="branch"><tspan x="10220" dy="0">Сегмент обслуживает бот?</tspan></text>
+<text x="10271" y="354" text-anchor="middle" class="branch"><tspan x="10271" dy="0">Да</tspan></text>
+<text x="10241" y="415" text-anchor="middle" class="branch"><tspan x="10241" dy="0">Нет</tspan></text>
+<rect x="10350" y="441" width="205" height="66" rx="11" class="task"/>
+<text x="10452.5" y="470.5" text-anchor="middle" class="node-text"><tspan x="10452.5" dy="0">Получить и понять</tspan><tspan x="10452.5" dy="17">вопрос клиента</tspan></text>
+
+<path d="M10670 451l23 23 -23 23 -23 -23z" class="gateway"/><path d="M10664 468l12 12 m0 -12l-12 12" class="cross"/>
+<text x="10670" y="436" text-anchor="middle" class="branch"><tspan x="10670" dy="0">Бот может ответить?</tspan></text>
+<text x="10724" y="462" text-anchor="middle" class="branch"><tspan x="10724" dy="0">Да</tspan></text>
+<text x="10693" y="526" text-anchor="middle" class="branch"><tspan x="10693" dy="0">Нет</tspan></text>
+<rect x="10760" y="441" width="280" height="66" rx="11" class="task"/>
+<text x="10900" y="479.0" text-anchor="middle" class="node-text"><tspan x="10900" dy="0">Ответить по правилам банка</tspan></text>
+<circle cx="11124" cy="474" r="16" class="event end"/>
+<rect x="10730" y="559" width="220" height="66" rx="11" class="task"/>
+<text x="10840" y="588" text-anchor="middle" class="node-text"><tspan x="10840">Перевести по правилам</tspan><tspan x="10840" dy="17">банка</tspan></text>
+<rect x="10830" y="672" width="230" height="66" rx="11" class="task"/>
+<text x="10945" y="701.5" text-anchor="middle" class="node-text"><tspan x="10945" dy="0">Принять вопрос и ответить</tspan><tspan x="10945" dy="17">по правилам банка</tspan></text>
+<circle cx="11150" cy="705" r="16" class="event end"/>
+<rect x="10830" y="191" width="200" height="66" rx="11" class="task"/>
+<text x="10930" y="229.0" text-anchor="middle" class="node-text"><tspan x="10930" dy="0">Получить ответ банка</tspan></text>
+<path d="M11170 201l23 23 -23 23 -23 -23z" class="gateway"/><path d="M11164 218l12 12 m0 -12l-12 12" class="cross"/>
+<text x="11170" y="186" text-anchor="middle" class="branch"><tspan x="11170" dy="0">Есть вопрос к партнёру?</tspan></text>
+<text x="11253" y="213" text-anchor="middle" class="branch"><tspan x="11253" dy="0">Да</tspan></text>
+<text x="11210" y="259" text-anchor="middle" class="branch"><tspan x="11210" dy="0">Нет</tspan></text>
+<rect x="11340" y="191" width="230" height="66" rx="11" class="task"/>
+<text x="11455" y="220.5" text-anchor="middle" class="node-text"><tspan x="11455" dy="0">Сообщить новый вопрос</tspan><tspan x="11455" dy="17">к партнёру</tspan></text>
+<circle cx="11640" cy="224" r="16" class="event"/>
+<circle cx="11640" cy="224" r="12.5" class="event inner"/><path d="M11632 221h8v-4l8 7-8 7v-4h-8z" fill="#334155" stroke="#334155" stroke-width="1"/>
+<text x="11640" y="260" text-anchor="middle" class="event-label"><tspan x="11640" dy="0">Трансфер</tspan></text>
+<circle cx="11540" cy="366" r="16" class="event"/>
+<path transform="translate(11531 357) scale(.75)" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z" class="handset incoming"/>
+<text x="11540" y="402" text-anchor="middle" class="event-label"><tspan x="11540" dy="0">Новый вопрос к партнёру</tspan></text>
+<circle cx="11650" cy="366" r="16" class="event"/>
+<circle cx="11650" cy="366" r="12.5" class="event inner"/><path d="M11642 363h8v-4l8 7-8 7v-4h-8z" fill="#334155" stroke="#334155" stroke-width="1"/>
+<text x="11650" y="402" text-anchor="middle" class="event-label"><tspan x="11650" dy="0">Трансфер</tspan></text>
+<path d="M11970 1190H12147" class="sequence"/>
+<path d="M12193 1190H12230" class="sequence"/>
+<path d="M12470 1190H12564" class="sequence"/>
+<path d="M12170 1213V1260H12300" class="sequence"/>
+<path d="M12510 1260H12590" class="sequence"/>
+<path d="M12810 1260H12897" class="sequence"/>
+<path d="M12943 1260H13030" class="sequence"/>
+<path d="M12920 1283V1292H12972" class="sequence"/>
+<path d="M13240 1260H13304" class="sequence"/>
+<path d="M11916 979H11990" class="sequence"/>
+<path d="M12210 979H12730" class="sequence"/>
+<path d="M12950 979H13014" class="sequence"/>
+<path d="M12326 1050H12390" class="sequence"/>
+<path d="M12610 1050H12664" class="sequence"/>
+<path d="M13156 1050H13255" class="sequence"/>
+<path d="M13475 1050H13534" class="sequence"/>
+<path d="M12116 100H12187" class="sequence"/>
+<path d="M12233 100H12410" class="sequence"/>
+<path d="M12210 123V155H12274" class="sequence"/>
+<path d="M12610 100H12664" class="sequence"/>
+<path d="M12366 224H12427" class="sequence"/>
+<path d="M12473 224H12580" class="sequence"/>
+<path d="M12450 201V177H12504" class="sequence"/>
+<path d="M12800 224H12854" class="sequence"/>
+<path d="M12100 946V116" class="message"/>
+<path d="M12492 1227V1138H12350V240" class="message"/>
+<path d="M12550 133V918H12840V946" class="message"/>
+<path d="M12690 257V1227" class="message"/>
+<path d="M12310 1157V1066" class="message"/>
+<path d="M13140 1227V1066" class="message"/>
+<rect x="11750" y="1157" width="220" height="66" rx="11" class="task"/>
+<text x="11860" y="1186.5" text-anchor="middle" class="node-text"><tspan x="11860" dy="0">Завершить консультацию</tspan><tspan x="11860" dy="17">партнёра</tspan></text>
+<path d="M12170 1167l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M12161 1190h18 m-9 -9v18" class="cross"/>
+<rect x="12230" y="1157" width="240" height="66" rx="11" class="task"/>
+<text x="12350" y="1186.5" text-anchor="middle" class="node-text"><tspan x="12350" dy="0">Сразу отправить данные</tspan><tspan x="12350" dy="17">в банк</tspan></text>
+<circle cx="12580" cy="1190" r="16" class="event end"/>
+<rect x="12300" y="1227" width="210" height="66" rx="11" class="task"/>
+<text x="12405" y="1256.5" text-anchor="middle" class="node-text"><tspan x="12405" dy="0">Запросить оценку</tspan><tspan x="12405" dy="17">по правилам партнёра</tspan></text>
+<rect x="12590" y="1227" width="220" height="66" rx="11" class="task"/>
+<text x="12700" y="1256.5" text-anchor="middle" class="node-text"><tspan x="12700" dy="0">Ожидать оценку</tspan><tspan x="12700" dy="17">по правилам партнёра</tspan></text>
+<path d="M12920 1237l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M12914 1254l12 12 m0 -12l-12 12" class="cross"/>
+<text x="12920" y="1223" text-anchor="middle" class="branch"><tspan x="12920" dy="0">Получена оценка?</tspan></text>
+<text x="12985" y="1248" text-anchor="middle" class="branch"><tspan x="12985" dy="0">Да</tspan></text>
+<text x="12949" y="1285" text-anchor="middle" class="branch"><tspan x="12949" dy="0">Нет</tspan></text>
+<circle cx="12988" cy="1292" r="16" class="event end"/>
+<rect x="13030" y="1227" width="210" height="66" rx="11" class="task"/>
+<text x="13135" y="1265.0" text-anchor="middle" class="node-text"><tspan x="13135" dy="0">Дослать оценку в банк</tspan></text>
+<circle cx="13320" cy="1260" r="16" class="event end"/>
+<circle cx="11900" cy="979" r="16" class="event"/>
+<path d="M11894 971h12v16h-12z m3 4h6 m-6 4h6 m-6 4h6" class="feedback-event-icon"/>
+<text x="11900" y="1015" text-anchor="middle" class="event-label"><tspan x="11900" dy="0">Консультация</tspan><tspan x="11900" dy="17">завершена</tspan></text>
+<rect x="11990" y="946" width="220" height="66" rx="11" class="task"/>
+<text x="12100" y="975.5" text-anchor="middle" class="node-text"><tspan x="12100" dy="0">Запросить оценку</tspan><tspan x="12100" dy="17">по правилам банка</tspan></text>
+<rect x="12730" y="946" width="220" height="66" rx="11" class="task"/>
+<text x="12840" y="975.5" text-anchor="middle" class="node-text"><tspan x="12840" dy="0">Обработать ответ</tspan><tspan x="12840" dy="17">по правилам банка</tspan></text>
+<circle cx="13030" cy="979" r="16" class="event end"/>
+<circle cx="12310" cy="1050" r="16" class="event"/>
+<path d="M12302 1045h16v10h-16z m0 0l8 6 8 -6" class="feedback-event-icon"/>
+<rect x="12390" y="1017" width="220" height="66" rx="11" class="task"/>
+<text x="12500" y="1046.5" text-anchor="middle" class="node-text"><tspan x="12500" dy="0">Получить данные</tspan><tspan x="12500" dy="17">звонка</tspan></text>
+<circle cx="12680" cy="1050" r="16" class="event end"/>
+<circle cx="13140" cy="1050" r="16" class="event"/>
+<path d="M13132 1045h16v10h-16z m0 0l8 6 8 -6" class="feedback-event-icon"/>
+<rect x="13255" y="1017" width="220" height="66" rx="11" class="task"/>
+<text x="13365" y="1046.5" text-anchor="middle" class="node-text"><tspan x="13365" dy="0">Получить оценку</tspan><tspan x="13365" dy="17">от партнёра</tspan></text>
+<circle cx="13550" cy="1050" r="16" class="event end"/>
+<path d="M12091 224H12109" class="client-crossing-clearance"/>
+<path d="M12000 224H12334" class="sequence"/>
+<path d="M11965 191V100H12084" class="sequence"/>
+<rect x="11780" y="191" width="220" height="66" rx="11" class="task"/>
+<text x="11890" y="229" text-anchor="middle" class="node-text">Завершить обращение</text>
+<circle cx="12100" cy="100" r="16" class="event"/>
+<circle cx="12100" cy="100" r="12.5" class="event inner"/>
+<path d="M12092 95h16v10h-16z m0 0l8 6 8 -6" class="feedback-event-icon"/>
+<text x="12100" y="136" text-anchor="middle" class="event-label"><tspan x="12100" dy="0">Запрос банка</tspan></text>
+<path d="M12210 77l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M12204 94l12 12 m0 -12l-12 12" class="cross"/>
+<text x="12210" y="63" text-anchor="middle" class="branch"><tspan x="12210" dy="0">Оценить?</tspan></text>
+<text x="12301" y="89" text-anchor="middle" class="branch"><tspan x="12301" dy="0">Да</tspan></text>
+<text x="12239" y="148" text-anchor="middle" class="branch"><tspan x="12239" dy="0">Нет</tspan></text>
+<circle cx="12290" cy="155" r="16" class="event end"/>
+<rect x="12410" y="67" width="200" height="66" rx="11" class="task"/>
+<text x="12510" y="96.5" text-anchor="middle" class="node-text"><tspan x="12510" dy="0">Оценить консультацию</tspan><tspan x="12510" dy="17">банка</tspan></text>
+<circle cx="12680" cy="100" r="16" class="event end"/>
+<circle cx="12350" cy="224" r="16" class="event"/>
+<circle cx="12350" cy="224" r="12.5" class="event inner"/>
+<path d="M12342 219h16v10h-16z m0 0l8 6 8 -6" class="feedback-event-icon"/>
+<text x="12350" y="260" text-anchor="middle" class="event-label"><tspan x="12350" dy="0">Запрос партнёра</tspan></text>
+<path d="M12450 201l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M12444 218l12 12 m0 -12l-12 12" class="cross"/>
+<text x="12450" y="187" text-anchor="middle" class="branch"><tspan x="12450" dy="0">Оценить?</tspan></text>
+<text x="12519" y="213" text-anchor="middle" class="branch"><tspan x="12519" dy="0">Да</tspan></text>
+<text x="12482" y="168" text-anchor="middle" class="branch"><tspan x="12482" dy="0">Нет</tspan></text>
+<circle cx="12520" cy="177" r="16" class="event end"/>
+<rect x="12580" y="191" width="220" height="66" rx="11" class="task"/>
+<text x="12690" y="220.5" text-anchor="middle" class="node-text"><tspan x="12690" dy="0">Оценить консультацию</tspan><tspan x="12690" dy="17">партнёра</tspan></text>
+<circle cx="12870" cy="224" r="16" class="event end"/>
+<text x="12450" y="1108" text-anchor="middle" class="communication"><tspan x="12450" dy="0">Данные звонка: результат обращения, время ожидания и время обслуживания</tspan></text>
+<text x="13206" y="1108" text-anchor="middle" class="communication"><tspan x="13206" dy="0">Оценка клиента</tspan></text>
+
+
+<path d="M1725 474H1777" class="sequence"/>
+<path d="M1823 474H1900" class="sequence"/>
+<path d="M1800 497V557H1880" class="sequence"/>
+<path d="M2120 474H2177" class="sequence"/>
+<path d="M2223 474H3230" class="sequence"/>
+<path d="M2200 451V427H2480V445H2540" class="sequence"/>
+<path d="M2810 445H2864" class="sequence"/>
+<path d="M2130 557H2250" class="sequence"/>
+<path d="M2430 557H2487" class="sequence"/>
+<path d="M2533 557H2610" class="sequence"/>
+<path d="M2820 557H2884" class="sequence"/>
+<path d="M2510 580V615H2624" class="sequence"/>
+<path d="M1653 183H1810" class="sequence"/>
+<path d="M1630 160V150H4870V191" class="sequence"/>
+<path d="M2040 183H2127" class="sequence"/>
+<path d="M2173 183H2220" class="sequence"/>
+<path d="M2150 206V250H2204" class="sequence"/>
+<path d="M2430 183H2487" class="sequence"/>
+<path d="M2533 183H2600" class="sequence"/>
+<path d="M2790 183H2860" class="sequence"/>
+<path d="M3050 183H3094" class="sequence"/>
+<path d="M2510 206V247H2620" class="sequence"/>
+<path d="M2830 247H2894" class="sequence"/>
+<path d="M6270 115H6387" class="sequence"/>
+<path d="M6433 115H8160V224H8230" class="sequence"/>
+<path d="M6410 138V224H6630" class="sequence"/>
+<path d="M6860 224H6914" class="sequence"/>
+<path d="M6760 761H6814" class="sequence"/>
+<path d="M1960 526V214" class="message"/>
+<path d="M2750 423V386H1990V214" class="message"/>
+<path d="M2710 214V335H2300V526" class="message"/>
+<path d="M2730 278V359H2360V526" class="message"/>
+<path d="M2720 526V382H2955V214" class="message"/>
+<path d="M6680 734V255" class="message"/>
+<rect x="1505" y="443" width="220" height="62" rx="10" class="task"/>
+<text x="1615.0" y="470.5" text-anchor="middle" class="node-text"><tspan x="1615.0" dy="0">Сверить время звонка</tspan><tspan x="1615.0" dy="17">с графиком партнёра</tspan></text>
+<path d="M1800 451l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M1794 468l12 12 m0 -12l-12 12" class="cross"/>
+<text x="1800" y="440" text-anchor="middle" class="branch"><tspan x="1800" dy="0">Партнёр работает?</tspan></text>
+<text x="1853" y="462" text-anchor="middle" class="branch"><tspan x="1853" dy="0">Да</tspan></text>
+<text x="1827" y="540" text-anchor="middle" class="branch"><tspan x="1827" dy="0">Нет</tspan></text>
+<rect x="1900" y="443" width="220" height="62" rx="10" class="task"/>
+<text x="2010.0" y="470.5" text-anchor="middle" class="node-text"><tspan x="2010.0" dy="0">Проверить линию</tspan><tspan x="2010.0" dy="17">трансфера</tspan></text>
+<path d="M2200 451l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M2194 468l12 12 m0 -12l-12 12" class="cross"/>
+<text x="2200" y="515" text-anchor="middle" class="branch"><tspan x="2200" dy="0">Линия доступна?</tspan></text>
+<text x="2255" y="462" text-anchor="middle" class="branch"><tspan x="2255" dy="0">Да</tspan></text>
+<text x="2275" y="420" text-anchor="middle" class="branch"><tspan x="2275" dy="0">Нет</tspan></text>
+<rect x="2540" y="423" width="270" height="44" rx="10" class="task"/>
+<text x="2675.0" y="441.5" text-anchor="middle" class="node-text"><tspan x="2675.0" dy="0">Сообщить о недоступности</tspan><tspan x="2675.0" dy="17">линии и дать прямые контакты</tspan></text>
+<circle cx="2880" cy="445" r="16" class="event end"/>
+<rect x="1880" y="526" width="250" height="62" rx="10" class="task"/>
+<text x="2005.0" y="553.5" text-anchor="middle" class="node-text"><tspan x="2005.0" dy="0">Назвать часы работы</tspan><tspan x="2005.0" dy="17">и предложить выбор</tspan></text>
+<rect x="2250" y="526" width="180" height="62" rx="10" class="task"/>
+<text x="2340.0" y="562.0" text-anchor="middle" class="node-text"><tspan x="2340.0" dy="0">Получить ответ клиента</tspan></text>
+<path d="M2510 534l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M2504 551l12 12 m0 -12l-12 12" class="cross"/>
+<text x="2510" y="523" text-anchor="middle" class="branch"><tspan x="2510" dy="0">Нужны контакты?</tspan></text>
+<text x="2568" y="546" text-anchor="middle" class="branch"><tspan x="2568" dy="0">Да</tspan></text>
+<text x="2540" y="605" text-anchor="middle" class="branch"><tspan x="2540" dy="0">Нет</tspan></text>
+<rect x="2610" y="526" width="210" height="62" rx="10" class="task"/>
+<text x="2715.0" y="553.5" text-anchor="middle" class="node-text"><tspan x="2715.0" dy="0">Сообщить контакты</tspan><tspan x="2715.0" dy="17">партнёра</tspan></text>
+<circle cx="2900" cy="557" r="16" class="event end"/>
+<circle cx="2640" cy="615" r="16" class="event end"/>
+<path d="M1630 160l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M1624 177l12 12 m0 -12l-12 12" class="cross"/>
+<text x="1630" y="220" text-anchor="middle" class="branch"><tspan x="1630" dy="0">Бот предложил другой способ связи?</tspan></text>
+<text x="1735" y="170" text-anchor="middle" class="branch"><tspan x="1735" dy="0">Да</tspan></text>
+<text x="1654" y="147" text-anchor="middle" class="branch"><tspan x="1654" dy="0">Нет</tspan></text>
+<rect x="1810" y="152" width="230" height="62" rx="10" class="task"/>
+<text x="1925.0" y="188.0" text-anchor="middle" class="node-text"><tspan x="1925.0" dy="0">Услышать сообщение бота</tspan></text>
+<path d="M2150 160l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M2144 177l12 12 m0 -12l-12 12" class="cross"/>
+<text x="2150" y="149" text-anchor="middle" class="branch"><tspan x="2150" dy="0">Бот предложил выбор?</tspan></text>
+<text x="2193" y="172" text-anchor="middle" class="branch"><tspan x="2193" dy="0">Да</tspan></text>
+<text x="2175" y="235" text-anchor="middle" class="branch"><tspan x="2175" dy="0">Нет</tspan></text>
+<circle cx="2220" cy="250" r="16" class="event end"/>
+<rect x="2220" y="152" width="210" height="62" rx="10" class="task"/>
+<text x="2325.0" y="179.5" text-anchor="middle" class="node-text"><tspan x="2325.0" dy="0">Выбрать, как</tspan><tspan x="2325.0" dy="17">связаться с партнёром</tspan></text>
+<path d="M2510 160l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M2504 177l12 12 m0 -12l-12 12" class="cross"/>
+<text x="2510" y="149" text-anchor="middle" class="branch"><tspan x="2510" dy="0">Нужны контакты?</tspan></text>
+<text x="2566" y="172" text-anchor="middle" class="branch"><tspan x="2566" dy="0">Да</tspan></text>
+<text x="2543" y="236" text-anchor="middle" class="branch"><tspan x="2543" dy="0">Нет</tspan></text>
+<rect x="2600" y="152" width="190" height="62" rx="10" class="task"/>
+<text x="2695.0" y="188.0" text-anchor="middle" class="node-text"><tspan x="2695.0" dy="0">Попросить контакты</tspan></text>
+<rect x="2860" y="152" width="190" height="62" rx="10" class="task"/>
+<text x="2955.0" y="179.5" text-anchor="middle" class="node-text"><tspan x="2955.0" dy="0">Получить контакты</tspan><tspan x="2955.0" dy="17">партнёра</tspan></text>
+<circle cx="3110" cy="183" r="16" class="event end"/>
+<rect x="2620" y="216" width="210" height="62" rx="10" class="task"/>
+<text x="2725.0" y="252.0" text-anchor="middle" class="node-text"><tspan x="2725.0" dy="0">Выбрать звонок позже</tspan></text>
+<circle cx="2910" cy="247" r="16" class="event end"/>
+<rect x="6050" y="84" width="220" height="62" rx="10" class="task"/>
+<text x="6160.0" y="120.0" text-anchor="middle" class="node-text"><tspan x="6160.0" dy="0">Дождаться перевода</tspan></text>
+<path d="M6410 92l23 23 -23 23 -23 -23z" class="gateway"/>
+<path d="M6404 109l12 12 m0 -12l-12 12" class="cross"/>
+<text x="6410" y="81" text-anchor="middle" class="branch"><tspan x="6410" dy="0">Оператор не дозвонился?</tspan></text>
+<text x="6500" y="103" text-anchor="middle" class="branch"><tspan x="6500" dy="0">Нет</tspan></text>
+<text x="6450" y="213" text-anchor="middle" class="branch"><tspan x="6450" dy="0">Да</tspan></text>
+<rect x="6630" y="193" width="230" height="62" rx="10" class="task"/>
+<text x="6745.0" y="220.5" text-anchor="middle" class="node-text"><tspan x="6745.0" dy="0">Получить прямой номер</tspan><tspan x="6745.0" dy="17">и часы работы</tspan></text>
+<circle cx="6930" cy="224" r="16" class="event end"/>
+<rect x="6510" y="734" width="250" height="54" rx="10" class="task"/>
+<text x="6635.0" y="757.5" text-anchor="middle" class="node-text"><tspan x="6635.0" dy="0">Сообщить прямой номер</tspan><tspan x="6635.0" dy="17">партнёра и часы работы</tspan></text>
+<circle cx="6830" cy="761" r="16" class="event end"/>
+
+<g class="review-targets"><path id="arrow-001" class="comment-target arrow-target" data-label="Стрелка 1" d="M131 115H160" tabindex="0" role="button" aria-label="Обсудить: стрелка 1"/>
+<path id="arrow-002" class="comment-target arrow-target" data-label="Стрелка 2" d="M340 115H400" tabindex="0" role="button" aria-label="Обсудить: стрелка 2"/>
+<path id="arrow-003" class="comment-target arrow-target" data-label="Стрелка 3" d="M1000 115H1065" tabindex="0" role="button" aria-label="Обсудить: стрелка 3"/>
+<path id="arrow-004" class="comment-target arrow-target" data-label="Стрелка 4" d="M1245 115H1357" tabindex="0" role="button" aria-label="Обсудить: стрелка 4"/>
+<path id="arrow-005" class="comment-target arrow-target" data-label="Стрелка 5" d="M3410 115H3537" tabindex="0" role="button" aria-label="Обсудить: стрелка 5"/>
+<path id="arrow-006" class="comment-target arrow-target" data-label="Стрелка 6" d="M3583 115H3730" tabindex="0" role="button" aria-label="Обсудить: стрелка 6"/>
+<path id="arrow-007" class="comment-target arrow-target" data-label="Стрелка 7" d="M3560 138V224H4015" tabindex="0" role="button" aria-label="Обсудить: стрелка 7"/>
+<path id="arrow-008" class="comment-target arrow-target" data-label="Стрелка 8" d="M3920 115H3950V45H8260V191" tabindex="0" role="button" aria-label="Обсудить: стрелка 8"/>
+<path id="arrow-009" class="comment-target arrow-target" data-label="Стрелка 9" d="M4205 224H4780" tabindex="0" role="button" aria-label="Обсудить: стрелка 9"/>
+<path id="arrow-010" class="comment-target arrow-target" data-label="Стрелка 10" d="M266 366H330" tabindex="0" role="button" aria-label="Обсудить: стрелка 10"/>
+<path id="arrow-011" class="comment-target arrow-target" data-label="Стрелка 11" d="M540 366H637" tabindex="0" role="button" aria-label="Обсудить: стрелка 11"/>
+<path id="arrow-012" class="comment-target arrow-target" data-label="Стрелка 12" d="M683 366H762V474H820" tabindex="0" role="button" aria-label="Обсудить: стрелка 12"/>
+<path id="arrow-013" class="comment-target arrow-target" data-label="Стрелка 13" d="M660 389V750H4640V738" tabindex="0" role="button" aria-label="Обсудить: стрелка 13"/>
+<path id="arrow-014" class="comment-target arrow-target" data-label="Стрелка 14" d="M1000 474H1065" tabindex="0" role="button" aria-label="Обсудить: стрелка 14"/>
+<path id="arrow-015" class="comment-target arrow-target" data-label="Стрелка 15" d="M1245 474H1337" tabindex="0" role="button" aria-label="Обсудить: стрелка 15"/>
+<path id="arrow-016" class="comment-target arrow-target" data-label="Стрелка 16" d="M1383 474H1505" tabindex="0" role="button" aria-label="Обсудить: стрелка 16"/>
+<path id="arrow-017" class="comment-target arrow-target" data-label="Стрелка 17" d="M1360 497V705H4550" tabindex="0" role="button" aria-label="Обсудить: стрелка 17"/>
+<path id="arrow-018" class="comment-target arrow-target" data-label="Стрелка 18" d="M3410 474H3507" tabindex="0" role="button" aria-label="Обсудить: стрелка 18"/>
+<path id="arrow-019" class="comment-target arrow-target" data-label="Стрелка 19" d="M3553 474H3809" tabindex="0" role="button" aria-label="Обсудить: стрелка 19"/>
+<path id="arrow-020" class="comment-target arrow-target" data-label="Стрелка 20" d="M3530 497V572H4094" tabindex="0" role="button" aria-label="Обсудить: стрелка 20"/>
+<path id="arrow-021" class="comment-target arrow-target" data-label="Стрелка 21" d="M3841 474H3905" tabindex="0" role="button" aria-label="Обсудить: стрелка 21"/>
+<path id="arrow-022" class="comment-target arrow-target" data-label="Стрелка 22" d="M4045 474H4064" tabindex="0" role="button" aria-label="Обсудить: стрелка 22"/>
+<path id="arrow-023" class="comment-target arrow-target" data-label="Стрелка 23" d="M4126 572H4220" tabindex="0" role="button" aria-label="Обсудить: стрелка 23"/>
+<path id="arrow-024" class="comment-target arrow-target" data-label="Стрелка 24" d="M4410 572H4460V658H4680V672" tabindex="0" role="button" aria-label="Обсудить: стрелка 24"/>
+<path id="arrow-025" class="comment-target arrow-target" data-label="Стрелка 25" d="M4730 705H4780" tabindex="0" role="button" aria-label="Обсудить: стрелка 25"/>
+<path id="arrow-026" class="comment-target arrow-target" data-label="Стрелка 26" d="M4306 1190H7580" tabindex="0" role="button" aria-label="Обсудить: стрелка 26"/>
+<path id="arrow-027" class="comment-target arrow-target" data-label="Сообщение 27" d="M250 148V350" tabindex="0" role="button" aria-label="Обсудить: сообщение 27"/>
+<path id="arrow-028" class="comment-target arrow-target" data-label="Сообщение 28" d="M900 441V148" tabindex="0" role="button" aria-label="Обсудить: сообщение 28"/>
+<path id="arrow-029" class="comment-target arrow-target" data-label="Сообщение 29" d="M1155 148V441" tabindex="0" role="button" aria-label="Обсудить: сообщение 29"/>
+<path id="arrow-030" class="comment-target arrow-target" data-label="Сообщение 30" d="M3320 441V148" tabindex="0" role="button" aria-label="Обсудить: сообщение 30"/>
+<path id="arrow-031" class="comment-target arrow-target" data-label="Сообщение 31" d="M3825 148V458" tabindex="0" role="button" aria-label="Обсудить: сообщение 31"/>
+<path id="arrow-032" class="comment-target arrow-target" data-label="Сообщение 32" d="M4110 257V556" tabindex="0" role="button" aria-label="Обсудить: сообщение 32"/>
+<path id="arrow-033" class="comment-target arrow-target" data-label="Сообщение 33" d="M4000 507V1110H4290V1174" tabindex="0" role="button" aria-label="Обсудить: сообщение 33"/>
+<path id="arrow-034" class="comment-target arrow-target" data-label="Стрелка 34" d="M4970 705H5027" tabindex="0" role="button" aria-label="Обсудить: стрелка 34"/>
+<path id="arrow-035" class="comment-target arrow-target" data-label="Стрелка 35" d="M5050 728V758H5124" tabindex="0" role="button" aria-label="Обсудить: стрелка 35"/>
+<path id="arrow-036" class="comment-target arrow-target" data-label="Стрелка 36" d="M5073 705H5180" tabindex="0" role="button" aria-label="Обсудить: стрелка 36"/>
+<path id="arrow-037" class="comment-target arrow-target" data-label="Стрелка 37" d="M5370 705H5410" tabindex="0" role="button" aria-label="Обсудить: стрелка 37"/>
+<path id="arrow-038" class="comment-target arrow-target" data-label="Стрелка 38" d="M5815 738V856" tabindex="0" role="button" aria-label="Обсудить: стрелка 38"/>
+<path id="arrow-039" class="comment-target arrow-target" data-label="Стрелка 39" d="M5920 889H5962" tabindex="0" role="button" aria-label="Обсудить: стрелка 39"/>
+<path id="arrow-040" class="comment-target arrow-target" data-label="Стрелка 40" d="M6008 889H7030" tabindex="0" role="button" aria-label="Обсудить: стрелка 40"/>
+<path id="arrow-041" class="comment-target arrow-target" data-label="Стрелка 41" d="M5985 866V705H6120" tabindex="0" role="button" aria-label="Обсудить: стрелка 41"/>
+<path id="arrow-042" class="comment-target arrow-target" data-label="Стрелка 42" d="M6320 705H6392" tabindex="0" role="button" aria-label="Обсудить: стрелка 42"/>
+<path id="arrow-043" class="comment-target arrow-target" data-label="Стрелка 43" d="M6438 705H7100V856" tabindex="0" role="button" aria-label="Обсудить: стрелка 43"/>
+<path id="arrow-044" class="comment-target arrow-target" data-label="Стрелка 44" d="M6415 728V761H6510" tabindex="0" role="button" aria-label="Обсудить: стрелка 44"/>
+<path id="arrow-045" class="comment-target arrow-target" data-label="Стрелка 45" d="M7250 889H7324" tabindex="0" role="button" aria-label="Обсудить: стрелка 45"/>
+<path id="arrow-046" class="comment-target arrow-target" data-label="Стрелка 46" d="M7206 1267H7660V1223" tabindex="0" role="button" aria-label="Обсудить: стрелка 46"/>
+<path id="arrow-047" class="comment-target arrow-target" data-label="Стрелка 47" d="M7770 1190H7837" tabindex="0" role="button" aria-label="Обсудить: стрелка 47"/>
+<path id="arrow-048" class="comment-target arrow-target" data-label="Стрелка 48" d="M7883 1190H7960" tabindex="0" role="button" aria-label="Обсудить: стрелка 48"/>
+<path id="arrow-049" class="comment-target arrow-target" data-label="Стрелка 49" d="M7860 1213V1250H8260V1223" tabindex="0" role="button" aria-label="Обсудить: стрелка 49"/>
+<path id="arrow-050" class="comment-target arrow-target" data-label="Стрелка 50" d="M8170 1190H8230" tabindex="0" role="button" aria-label="Обсудить: стрелка 50"/>
+<path id="arrow-051" class="comment-target arrow-target" data-label="Стрелка 51" d="M8410 1190H8480" tabindex="0" role="button" aria-label="Обсудить: стрелка 51"/>
+<path id="arrow-052" class="comment-target arrow-target" data-label="Сообщение 52" d="M7190 922V1251" tabindex="0" role="button" aria-label="Обсудить: сообщение 52"/>
+<path id="arrow-053" class="comment-target arrow-target" data-label="Стрелка 53" d="M570 115H627" tabindex="0" role="button" aria-label="Обсудить: стрелка 53"/>
+<path id="arrow-054" class="comment-target arrow-target" data-label="Стрелка 54" d="M673 115H820" tabindex="0" role="button" aria-label="Обсудить: стрелка 54"/>
+<path id="arrow-055" class="comment-target arrow-target" data-label="Стрелка 55" d="M650 138V267H4830V257" tabindex="0" role="button" aria-label="Обсудить: стрелка 55"/>
+<path id="arrow-056" class="comment-target arrow-target" data-label="Стрелка 56" d="M1403 115H3230" tabindex="0" role="button" aria-label="Обсудить: стрелка 56"/>
+<path id="arrow-057" class="comment-target arrow-target" data-label="Стрелка 57" d="M1380 138V183H1607" tabindex="0" role="button" aria-label="Обсудить: стрелка 57"/>
+<path id="arrow-058" class="comment-target arrow-target" data-label="Стрелка 58" d="M4980 224H5087" tabindex="0" role="button" aria-label="Обсудить: стрелка 58"/>
+<path id="arrow-059" class="comment-target arrow-target" data-label="Стрелка 59" d="M5133 224H5284" tabindex="0" role="button" aria-label="Обсудить: стрелка 59"/>
+<path id="arrow-060" class="comment-target arrow-target" data-label="Стрелка 60" d="M5110 201V115H5230" tabindex="0" role="button" aria-label="Обсудить: стрелка 60"/>
+<path id="arrow-061" class="comment-target arrow-target" data-label="Стрелка 61" d="M8420 224H8480" tabindex="0" role="button" aria-label="Обсудить: стрелка 61"/>
+<path id="arrow-062" class="comment-target arrow-target" data-label="Сообщение 62" d="M4930 672V257" tabindex="0" role="button" aria-label="Обсудить: сообщение 62"/>
+<path id="arrow-063" class="comment-target arrow-target" data-label="Сообщение 63" d="M8360 1157V257" tabindex="0" role="button" aria-label="Обсудить: сообщение 63"/>
+<path id="arrow-064" class="comment-target arrow-target" data-label="Стрелка 64" d="M5420 115H5537" tabindex="0" role="button" aria-label="Обсудить: стрелка 64"/>
+<path id="arrow-065" class="comment-target arrow-target" data-label="Стрелка 65" d="M5583 115H5710" tabindex="0" role="button" aria-label="Обсудить: стрелка 65"/>
+<path id="arrow-066" class="comment-target arrow-target" data-label="Стрелка 66" d="M5560 138V224H5710" tabindex="0" role="button" aria-label="Обсудить: стрелка 66"/>
+<path id="arrow-067" class="comment-target arrow-target" data-label="Стрелка 67" d="M5890 224H5954" tabindex="0" role="button" aria-label="Обсудить: стрелка 67"/>
+<path id="arrow-068" class="comment-target arrow-target" data-label="Стрелка 68" d="M5890 115H6050" tabindex="0" role="button" aria-label="Обсудить: стрелка 68"/>
+<path id="arrow-069" class="comment-target arrow-target" data-label="Стрелка 69" d="M5200 63V102H5230" tabindex="0" role="button" aria-label="Обсудить: стрелка 69"/>
+<path id="arrow-070" class="comment-target arrow-target" data-label="Стрелка 70" d="M5575 705H5617" tabindex="0" role="button" aria-label="Обсудить: стрелка 70"/>
+<path id="arrow-071" class="comment-target arrow-target" data-label="Стрелка 71" d="M5663 705H5710" tabindex="0" role="button" aria-label="Обсудить: стрелка 71"/>
+<path id="arrow-072" class="comment-target arrow-target" data-label="Стрелка 72" d="M5640 728V761H5729" tabindex="0" role="button" aria-label="Обсудить: стрелка 72"/>
+<path id="arrow-073" class="comment-target arrow-target" data-label="Стрелка 73" d="M5134 684V689H5180" tabindex="0" role="button" aria-label="Обсудить: стрелка 73"/>
+<path id="arrow-074" class="comment-target arrow-target" data-label="Стрелка 74" d="M8680 224H8740" tabindex="0" role="button" aria-label="Обсудить: стрелка 74"/>
+<path id="arrow-075" class="comment-target arrow-target" data-label="Стрелка 75" d="M8930 224H8977" tabindex="0" role="button" aria-label="Обсудить: стрелка 75"/>
+<path id="arrow-076" class="comment-target arrow-target" data-label="Стрелка 76" d="M9000 201V145H11880V191" tabindex="0" role="button" aria-label="Обсудить: стрелка 76"/>
+<path id="arrow-077" class="comment-target arrow-target" data-label="Стрелка 77" d="M9023 224H9207" tabindex="0" role="button" aria-label="Обсудить: стрелка 77"/>
+<path id="arrow-078" class="comment-target arrow-target" data-label="Стрелка 78" d="M9253 224H9530" tabindex="0" role="button" aria-label="Обсудить: стрелка 78"/>
+<path id="arrow-079" class="comment-target arrow-target" data-label="Стрелка 79" d="M9230 247V264H9364" tabindex="0" role="button" aria-label="Обсудить: стрелка 79"/>
+<path id="arrow-080" class="comment-target arrow-target" data-label="Стрелка 80" d="M9720 224H10830" tabindex="0" role="button" aria-label="Обсудить: стрелка 80"/>
+<path id="arrow-081" class="comment-target arrow-target" data-label="Стрелка 81" d="M8680 1190H8740" tabindex="0" role="button" aria-label="Обсудить: стрелка 81"/>
+<path id="arrow-082" class="comment-target arrow-target" data-label="Стрелка 82" d="M8930 1190H8977" tabindex="0" role="button" aria-label="Обсудить: стрелка 82"/>
+<path id="arrow-083" class="comment-target arrow-target" data-label="Стрелка 83" d="M9000 1213V1270H9185V1300H11860V1223" tabindex="0" role="button" aria-label="Обсудить: стрелка 83"/>
+<path id="arrow-084" class="comment-target arrow-target" data-label="Стрелка 84" d="M9023 1190H9207" tabindex="0" role="button" aria-label="Обсудить: стрелка 84"/>
+<path id="arrow-085" class="comment-target arrow-target" data-label="Стрелка 85" d="M9253 1190H9530" tabindex="0" role="button" aria-label="Обсудить: стрелка 85"/>
+<path id="arrow-086" class="comment-target arrow-target" data-label="Стрелка 86" d="M9230 1213V1252H9394" tabindex="0" role="button" aria-label="Обсудить: стрелка 86"/>
+<path id="arrow-087" class="comment-target arrow-target" data-label="Стрелка 87" d="M9740 1190H11750" tabindex="0" role="button" aria-label="Обсудить: стрелка 87"/>
+<path id="arrow-088" class="comment-target arrow-target" data-label="Стрелка 88" d="M8200 1158V1174H8230" tabindex="0" role="button" aria-label="Обсудить: стрелка 88"/>
+<path id="arrow-089" class="comment-target arrow-target" data-label="Стрелка 89" d="M9996 366H10197" tabindex="0" role="button" aria-label="Обсудить: стрелка 89"/>
+<path id="arrow-090" class="comment-target arrow-target" data-label="Стрелка 90" d="M10243 366H10290V474H10350" tabindex="0" role="button" aria-label="Обсудить: стрелка 90"/>
+<path id="arrow-091" class="comment-target arrow-target" data-label="Стрелка 91" d="M10220 389V705H10830" tabindex="0" role="button" aria-label="Обсудить: стрелка 91"/>
+<path id="arrow-092" class="comment-target arrow-target" data-label="Стрелка 92" d="M10555 474H10647" tabindex="0" role="button" aria-label="Обсудить: стрелка 92"/>
+<path id="arrow-093" class="comment-target arrow-target" data-label="Стрелка 93" d="M10693 474H10760" tabindex="0" role="button" aria-label="Обсудить: стрелка 93"/>
+<path id="arrow-094" class="comment-target arrow-target" data-label="Стрелка 94" d="M10670 497V592H10730" tabindex="0" role="button" aria-label="Обсудить: стрелка 94"/>
+<path id="arrow-095" class="comment-target arrow-target" data-label="Стрелка 95" d="M10935 625V672" tabindex="0" role="button" aria-label="Обсудить: стрелка 95"/>
+<path id="arrow-096" class="comment-target arrow-target" data-label="Стрелка 96" d="M11040 474H11108" tabindex="0" role="button" aria-label="Обсудить: стрелка 96"/>
+<path id="arrow-097" class="comment-target arrow-target" data-label="Стрелка 97" d="M11060 705H11134" tabindex="0" role="button" aria-label="Обсудить: стрелка 97"/>
+<path id="arrow-098" class="comment-target arrow-target" data-label="Стрелка 98" d="M11556 366H11634" tabindex="0" role="button" aria-label="Обсудить: стрелка 98"/>
+<path id="arrow-099" class="comment-target arrow-target" data-label="Стрелка 99" d="M11030 224H11147" tabindex="0" role="button" aria-label="Обсудить: стрелка 99"/>
+<path id="arrow-100" class="comment-target arrow-target" data-label="Стрелка 100" d="M11193 224H11340" tabindex="0" role="button" aria-label="Обсудить: стрелка 100"/>
+<path id="arrow-101" class="comment-target arrow-target" data-label="Стрелка 101" d="M11170 247V267H11850V257" tabindex="0" role="button" aria-label="Обсудить: стрелка 101"/>
+<path id="arrow-102" class="comment-target arrow-target" data-label="Стрелка 102" d="M11570 224H11624" tabindex="0" role="button" aria-label="Обсудить: стрелка 102"/>
+<path id="arrow-103" class="comment-target arrow-target" data-label="Стрелка 103" d="M8390 181V191" tabindex="0" role="button" aria-label="Обсудить: стрелка 103"/>
+<path id="arrow-104" class="comment-target arrow-target" data-label="Сообщение 104" d="M5340 672V148" tabindex="0" role="button" aria-label="Обсудить: сообщение 104"/>
+<path id="arrow-105" class="comment-target arrow-target" data-label="Сообщение 105" d="M5780 148V315H5455V672" tabindex="0" role="button" aria-label="Обсудить: сообщение 105"/>
+<path id="arrow-106" class="comment-target arrow-target" data-label="Сообщение 106" d="M5820 257V338H5525V672" tabindex="0" role="button" aria-label="Обсудить: сообщение 106"/>
+<path id="arrow-107" class="comment-target arrow-target" data-label="Сообщение 107" d="M8570 1157V257" tabindex="0" role="button" aria-label="Обсудить: сообщение 107"/>
+<path id="arrow-108" class="comment-target arrow-target" data-label="Сообщение 108" d="M8840 257V1157" tabindex="0" role="button" aria-label="Обсудить: сообщение 108"/>
+<path id="arrow-109" class="comment-target arrow-target" data-label="Сообщение 109" d="M9680 1157V1105H9980V382" tabindex="0" role="button" aria-label="Обсудить: сообщение 109"/>
+<path id="arrow-110" class="comment-target arrow-target" data-label="Сообщение 110" d="M10910 441V257" tabindex="0" role="button" aria-label="Обсудить: сообщение 110"/>
+<path id="arrow-111" class="comment-target arrow-target" data-label="Сообщение 111" d="M10970 672V257" tabindex="0" role="button" aria-label="Обсудить: сообщение 111"/>
+<path id="arrow-112" class="comment-target arrow-target" data-label="Сообщение 112" d="M11540 257V350" tabindex="0" role="button" aria-label="Обсудить: сообщение 112"/>
+<path id="arrow-113" class="comment-target arrow-target" data-label="Стрелка 113" d="M11970 1190H12147" tabindex="0" role="button" aria-label="Обсудить: стрелка 113"/>
+<path id="arrow-114" class="comment-target arrow-target" data-label="Стрелка 114" d="M12193 1190H12230" tabindex="0" role="button" aria-label="Обсудить: стрелка 114"/>
+<path id="arrow-115" class="comment-target arrow-target" data-label="Стрелка 115" d="M12470 1190H12564" tabindex="0" role="button" aria-label="Обсудить: стрелка 115"/>
+<path id="arrow-116" class="comment-target arrow-target" data-label="Стрелка 116" d="M12170 1213V1260H12300" tabindex="0" role="button" aria-label="Обсудить: стрелка 116"/>
+<path id="arrow-117" class="comment-target arrow-target" data-label="Стрелка 117" d="M12510 1260H12590" tabindex="0" role="button" aria-label="Обсудить: стрелка 117"/>
+<path id="arrow-118" class="comment-target arrow-target" data-label="Стрелка 118" d="M12810 1260H12897" tabindex="0" role="button" aria-label="Обсудить: стрелка 118"/>
+<path id="arrow-119" class="comment-target arrow-target" data-label="Стрелка 119" d="M12943 1260H13030" tabindex="0" role="button" aria-label="Обсудить: стрелка 119"/>
+<path id="arrow-120" class="comment-target arrow-target" data-label="Стрелка 120" d="M12920 1283V1292H12972" tabindex="0" role="button" aria-label="Обсудить: стрелка 120"/>
+<path id="arrow-121" class="comment-target arrow-target" data-label="Стрелка 121" d="M13240 1260H13304" tabindex="0" role="button" aria-label="Обсудить: стрелка 121"/>
+<path id="arrow-122" class="comment-target arrow-target" data-label="Стрелка 122" d="M11916 979H11990" tabindex="0" role="button" aria-label="Обсудить: стрелка 122"/>
+<path id="arrow-123" class="comment-target arrow-target" data-label="Стрелка 123" d="M12210 979H12730" tabindex="0" role="button" aria-label="Обсудить: стрелка 123"/>
+<path id="arrow-124" class="comment-target arrow-target" data-label="Стрелка 124" d="M12950 979H13014" tabindex="0" role="button" aria-label="Обсудить: стрелка 124"/>
+<path id="arrow-125" class="comment-target arrow-target" data-label="Стрелка 125" d="M12326 1050H12390" tabindex="0" role="button" aria-label="Обсудить: стрелка 125"/>
+<path id="arrow-126" class="comment-target arrow-target" data-label="Стрелка 126" d="M12610 1050H12664" tabindex="0" role="button" aria-label="Обсудить: стрелка 126"/>
+<path id="arrow-127" class="comment-target arrow-target" data-label="Стрелка 127" d="M13156 1050H13255" tabindex="0" role="button" aria-label="Обсудить: стрелка 127"/>
+<path id="arrow-128" class="comment-target arrow-target" data-label="Стрелка 128" d="M13475 1050H13534" tabindex="0" role="button" aria-label="Обсудить: стрелка 128"/>
+<path id="arrow-129" class="comment-target arrow-target" data-label="Стрелка 129" d="M12116 100H12187" tabindex="0" role="button" aria-label="Обсудить: стрелка 129"/>
+<path id="arrow-130" class="comment-target arrow-target" data-label="Стрелка 130" d="M12233 100H12410" tabindex="0" role="button" aria-label="Обсудить: стрелка 130"/>
+<path id="arrow-131" class="comment-target arrow-target" data-label="Стрелка 131" d="M12210 123V155H12274" tabindex="0" role="button" aria-label="Обсудить: стрелка 131"/>
+<path id="arrow-132" class="comment-target arrow-target" data-label="Стрелка 132" d="M12610 100H12664" tabindex="0" role="button" aria-label="Обсудить: стрелка 132"/>
+<path id="arrow-133" class="comment-target arrow-target" data-label="Стрелка 133" d="M12366 224H12427" tabindex="0" role="button" aria-label="Обсудить: стрелка 133"/>
+<path id="arrow-134" class="comment-target arrow-target" data-label="Стрелка 134" d="M12473 224H12580" tabindex="0" role="button" aria-label="Обсудить: стрелка 134"/>
+<path id="arrow-135" class="comment-target arrow-target" data-label="Стрелка 135" d="M12450 201V177H12504" tabindex="0" role="button" aria-label="Обсудить: стрелка 135"/>
+<path id="arrow-136" class="comment-target arrow-target" data-label="Стрелка 136" d="M12800 224H12854" tabindex="0" role="button" aria-label="Обсудить: стрелка 136"/>
+<path id="arrow-137" class="comment-target arrow-target" data-label="Сообщение 137" d="M12100 946V116" tabindex="0" role="button" aria-label="Обсудить: сообщение 137"/>
+<path id="arrow-138" class="comment-target arrow-target" data-label="Сообщение 138" d="M12492 1227V1138H12350V240" tabindex="0" role="button" aria-label="Обсудить: сообщение 138"/>
+<path id="arrow-139" class="comment-target arrow-target" data-label="Сообщение 139" d="M12550 133V918H12840V946" tabindex="0" role="button" aria-label="Обсудить: сообщение 139"/>
+<path id="arrow-140" class="comment-target arrow-target" data-label="Сообщение 140" d="M12690 257V1227" tabindex="0" role="button" aria-label="Обсудить: сообщение 140"/>
+<path id="arrow-141" class="comment-target arrow-target" data-label="Сообщение 141" d="M12310 1157V1066" tabindex="0" role="button" aria-label="Обсудить: сообщение 141"/>
+<path id="arrow-142" class="comment-target arrow-target" data-label="Сообщение 142" d="M13140 1227V1066" tabindex="0" role="button" aria-label="Обсудить: сообщение 142"/>
+<path id="arrow-143" class="comment-target arrow-target" data-label="Стрелка 143" d="M12000 224H12334" tabindex="0" role="button" aria-label="Обсудить: стрелка 143"/>
+<path id="arrow-144" class="comment-target arrow-target" data-label="Стрелка 144" d="M11965 191V100H12084" tabindex="0" role="button" aria-label="Обсудить: стрелка 144"/>
+<path id="arrow-145" class="comment-target arrow-target" data-label="Стрелка 145" d="M1725 474H1777" tabindex="0" role="button" aria-label="Обсудить: стрелка 145"/>
+<path id="arrow-146" class="comment-target arrow-target" data-label="Стрелка 146" d="M1823 474H1900" tabindex="0" role="button" aria-label="Обсудить: стрелка 146"/>
+<path id="arrow-147" class="comment-target arrow-target" data-label="Стрелка 147" d="M1800 497V557H1880" tabindex="0" role="button" aria-label="Обсудить: стрелка 147"/>
+<path id="arrow-148" class="comment-target arrow-target" data-label="Стрелка 148" d="M2120 474H2177" tabindex="0" role="button" aria-label="Обсудить: стрелка 148"/>
+<path id="arrow-149" class="comment-target arrow-target" data-label="Стрелка 149" d="M2223 474H3230" tabindex="0" role="button" aria-label="Обсудить: стрелка 149"/>
+<path id="arrow-150" class="comment-target arrow-target" data-label="Стрелка 150" d="M2200 451V427H2480V445H2540" tabindex="0" role="button" aria-label="Обсудить: стрелка 150"/>
+<path id="arrow-151" class="comment-target arrow-target" data-label="Стрелка 151" d="M2810 445H2864" tabindex="0" role="button" aria-label="Обсудить: стрелка 151"/>
+<path id="arrow-152" class="comment-target arrow-target" data-label="Стрелка 152" d="M2130 557H2250" tabindex="0" role="button" aria-label="Обсудить: стрелка 152"/>
+<path id="arrow-153" class="comment-target arrow-target" data-label="Стрелка 153" d="M2430 557H2487" tabindex="0" role="button" aria-label="Обсудить: стрелка 153"/>
+<path id="arrow-154" class="comment-target arrow-target" data-label="Стрелка 154" d="M2533 557H2610" tabindex="0" role="button" aria-label="Обсудить: стрелка 154"/>
+<path id="arrow-155" class="comment-target arrow-target" data-label="Стрелка 155" d="M2820 557H2884" tabindex="0" role="button" aria-label="Обсудить: стрелка 155"/>
+<path id="arrow-156" class="comment-target arrow-target" data-label="Стрелка 156" d="M2510 580V615H2624" tabindex="0" role="button" aria-label="Обсудить: стрелка 156"/>
+<path id="arrow-157" class="comment-target arrow-target" data-label="Стрелка 157" d="M1653 183H1810" tabindex="0" role="button" aria-label="Обсудить: стрелка 157"/>
+<path id="arrow-158" class="comment-target arrow-target" data-label="Стрелка 158" d="M1630 160V150H4870V191" tabindex="0" role="button" aria-label="Обсудить: стрелка 158"/>
+<path id="arrow-159" class="comment-target arrow-target" data-label="Стрелка 159" d="M2040 183H2127" tabindex="0" role="button" aria-label="Обсудить: стрелка 159"/>
+<path id="arrow-160" class="comment-target arrow-target" data-label="Стрелка 160" d="M2173 183H2220" tabindex="0" role="button" aria-label="Обсудить: стрелка 160"/>
+<path id="arrow-161" class="comment-target arrow-target" data-label="Стрелка 161" d="M2150 206V250H2204" tabindex="0" role="button" aria-label="Обсудить: стрелка 161"/>
+<path id="arrow-162" class="comment-target arrow-target" data-label="Стрелка 162" d="M2430 183H2487" tabindex="0" role="button" aria-label="Обсудить: стрелка 162"/>
+<path id="arrow-163" class="comment-target arrow-target" data-label="Стрелка 163" d="M2533 183H2600" tabindex="0" role="button" aria-label="Обсудить: стрелка 163"/>
+<path id="arrow-164" class="comment-target arrow-target" data-label="Стрелка 164" d="M2790 183H2860" tabindex="0" role="button" aria-label="Обсудить: стрелка 164"/>
+<path id="arrow-165" class="comment-target arrow-target" data-label="Стрелка 165" d="M3050 183H3094" tabindex="0" role="button" aria-label="Обсудить: стрелка 165"/>
+<path id="arrow-166" class="comment-target arrow-target" data-label="Стрелка 166" d="M2510 206V247H2620" tabindex="0" role="button" aria-label="Обсудить: стрелка 166"/>
+<path id="arrow-167" class="comment-target arrow-target" data-label="Стрелка 167" d="M2830 247H2894" tabindex="0" role="button" aria-label="Обсудить: стрелка 167"/>
+<path id="arrow-168" class="comment-target arrow-target" data-label="Стрелка 168" d="M6270 115H6387" tabindex="0" role="button" aria-label="Обсудить: стрелка 168"/>
+<path id="arrow-169" class="comment-target arrow-target" data-label="Стрелка 169" d="M6433 115H8160V224H8230" tabindex="0" role="button" aria-label="Обсудить: стрелка 169"/>
+<path id="arrow-170" class="comment-target arrow-target" data-label="Стрелка 170" d="M6410 138V224H6630" tabindex="0" role="button" aria-label="Обсудить: стрелка 170"/>
+<path id="arrow-171" class="comment-target arrow-target" data-label="Стрелка 171" d="M6860 224H6914" tabindex="0" role="button" aria-label="Обсудить: стрелка 171"/>
+<path id="arrow-172" class="comment-target arrow-target" data-label="Стрелка 172" d="M6760 761H6814" tabindex="0" role="button" aria-label="Обсудить: стрелка 172"/>
+<path id="arrow-173" class="comment-target arrow-target" data-label="Сообщение 173" d="M1960 526V214" tabindex="0" role="button" aria-label="Обсудить: сообщение 173"/>
+<path id="arrow-174" class="comment-target arrow-target" data-label="Сообщение 174" d="M2750 423V386H1990V214" tabindex="0" role="button" aria-label="Обсудить: сообщение 174"/>
+<path id="arrow-175" class="comment-target arrow-target" data-label="Сообщение 175" d="M2710 214V335H2300V526" tabindex="0" role="button" aria-label="Обсудить: сообщение 175"/>
+<path id="arrow-176" class="comment-target arrow-target" data-label="Сообщение 176" d="M2730 278V359H2360V526" tabindex="0" role="button" aria-label="Обсудить: сообщение 176"/>
+<path id="arrow-177" class="comment-target arrow-target" data-label="Сообщение 177" d="M2720 526V382H2955V214" tabindex="0" role="button" aria-label="Обсудить: сообщение 177"/>
+<path id="arrow-178" class="comment-target arrow-target" data-label="Сообщение 178" d="M6680 734V255" tabindex="0" role="button" aria-label="Обсудить: сообщение 178"/>
+<rect id="block-001" class="comment-target block-target" data-label="Позвонить в банк" x="160" y="82" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Позвонить в банк"/>
+<rect id="block-002" class="comment-target block-target" data-label="Услышать вопрос бота" x="820" y="82" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Услышать вопрос бота"/>
+<rect id="block-003" class="comment-target block-target" data-label="Назвать причину звонка" x="1065" y="82" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Назвать причину звонка"/>
+<rect id="block-004" class="comment-target block-target" data-label="Услышать предложение перевода" x="3230" y="82" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Услышать предложение перевода"/>
+<rect id="block-005" class="comment-target block-target" data-label="Согласиться на перевод" x="3730" y="82" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Согласиться на перевод"/>
+<rect id="block-006" class="comment-target block-target" data-label="Попросить оператора банка" x="4015" y="191" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Попросить оператора банка"/>
+<rect id="block-007" class="comment-target block-target" data-label="Вход по правилам сегмента" x="330" y="333" width="210" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Вход по правилам сегмента"/>
+<rect id="block-008" class="comment-target block-target" data-label="Спросить причину" x="820" y="441" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Спросить причину"/>
+<rect id="block-009" class="comment-target block-target" data-label="Получить причину звонка" x="1065" y="441" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить причину звонка"/>
+<rect id="block-010" class="comment-target block-target" data-label="Предложить перевод" x="3230" y="441" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Предложить перевод"/>
+<rect id="block-011" class="comment-target block-target" data-label="Перевести вызов партнёру" x="3905" y="441" width="140" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Перевести вызов партнёру"/>
+<rect id="block-012" class="comment-target block-target" data-label="Направить вызов оператору банка" x="4220" y="539" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Направить вызов оператору банка"/>
+<rect id="block-013" class="comment-target block-target" data-label="Принять вызов" x="4550" y="672" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Принять вызов"/>
+<rect id="block-014" class="comment-target block-target" data-label="Проконсультировать клиента" x="4780" y="672" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Проконсультировать клиента"/>
+<rect id="block-015" class="comment-target block-target" data-label="Добавить ID звонка и параметры клиента" x="5710" y="856" width="210" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Добавить ID звонка и параметры клиента"/>
+<rect id="block-016" class="comment-target block-target" data-label="Дозвониться до партнёра" x="6120" y="672" width="200" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Дозвониться до партнёра"/>
+<rect id="block-017" class="comment-target block-target" data-label="Перевести звонок и передать контекст" x="7030" y="856" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Перевести звонок и передать контекст"/>
+<rect id="block-018" class="comment-target block-target" data-label="Поставить вызов в общую очередь" x="7580" y="1157" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Поставить вызов в общую очередь"/>
+<rect id="block-019" class="comment-target block-target" data-label="Определить клиента и его вопрос" x="7960" y="1157" width="210" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Определить клиента и его вопрос"/>
+<rect id="block-020" class="comment-target block-target" data-label="Проконсультировать клиента" x="8230" y="1157" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Проконсультировать клиента"/>
+<rect id="block-021" class="comment-target block-target" data-label="Дождаться ответа" x="400" y="82" width="170" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Дождаться ответа"/>
+<rect id="block-022" class="comment-target block-target" data-label="Получить консультацию оператора банка" x="4780" y="191" width="200" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить консультацию оператора банка"/>
+<rect id="block-023" class="comment-target block-target" data-label="Получить консультацию оператора партнёра" x="8230" y="191" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить консультацию оператора партнёра"/>
+<rect id="block-024" class="comment-target block-target" data-label="Получить предложение перевода" x="5230" y="82" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить предложение перевода"/>
+<rect id="block-025" class="comment-target block-target" data-label="Согласиться на перевод" x="5710" y="82" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Согласиться на перевод"/>
+<rect id="block-026" class="comment-target block-target" data-label="Отказаться от перевода" x="5710" y="191" width="180" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Отказаться от перевода"/>
+<rect id="block-027" class="comment-target block-target" data-label="Предложить перевод партнёру" x="5180" y="672" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Предложить перевод партнёру"/>
+<rect id="block-028" class="comment-target block-target" data-label="Получить ответ клиента" x="5410" y="672" width="165" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить ответ клиента"/>
+<rect id="block-029" class="comment-target block-target" data-label="Оформить трансфер в SFA-Call" x="5710" y="650" width="210" height="88" rx="11" tabindex="0" role="button" aria-label="Обсудить: Оформить трансфер в SFA-Call"/>
+<rect id="block-030" class="comment-target block-target" data-label="Спросить, остались ли ещё вопросы" x="8480" y="1157" width="200" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Спросить, остались ли ещё вопросы"/>
+<rect id="block-031" class="comment-target block-target" data-label="Получить ответ клиента" x="8740" y="1157" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить ответ клиента"/>
+<rect id="block-032" class="comment-target block-target" data-label="Оформить трансфер в банк и указать вопрос клиента" x="9530" y="1157" width="210" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Оформить трансфер в банк и указать вопрос клиента"/>
+<rect id="block-033" class="comment-target block-target" data-label="Услышать вопрос о продолжении" x="8480" y="191" width="200" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Услышать вопрос о продолжении"/>
+<rect id="block-034" class="comment-target block-target" data-label="Сообщить, есть ли ещё вопросы" x="8740" y="191" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Сообщить, есть ли ещё вопросы"/>
+<rect id="block-035" class="comment-target block-target" data-label="Продолжить разговор с банком" x="9530" y="191" width="190" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Продолжить разговор с банком"/>
+<rect id="block-036" class="comment-target block-target" data-label="Получить и понять вопрос клиента" x="10350" y="441" width="205" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить и понять вопрос клиента"/>
+<rect id="block-037" class="comment-target block-target" data-label="Ответить по правилам банка" x="10760" y="441" width="280" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Ответить по правилам банка"/>
+<rect id="block-038" class="comment-target block-target" data-label="Перевести по правилам банка" x="10730" y="559" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Перевести по правилам банка"/>
+<rect id="block-039" class="comment-target block-target" data-label="Принять вопрос и ответить по правилам банка" x="10830" y="672" width="230" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Принять вопрос и ответить по правилам банка"/>
+<rect id="block-040" class="comment-target block-target" data-label="Получить ответ банка" x="10830" y="191" width="200" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить ответ банка"/>
+<rect id="block-041" class="comment-target block-target" data-label="Сообщить новый вопрос к партнёру" x="11340" y="191" width="230" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Сообщить новый вопрос к партнёру"/>
+<rect id="block-042" class="comment-target block-target" data-label="Завершить консультацию партнёра" x="11750" y="1157" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Завершить консультацию партнёра"/>
+<rect id="block-043" class="comment-target block-target" data-label="Сразу отправить данные в банк" x="12230" y="1157" width="240" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Сразу отправить данные в банк"/>
+<rect id="block-044" class="comment-target block-target" data-label="Запросить оценку по правилам партнёра" x="12300" y="1227" width="210" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Запросить оценку по правилам партнёра"/>
+<rect id="block-045" class="comment-target block-target" data-label="Ожидать оценку по правилам партнёра" x="12590" y="1227" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Ожидать оценку по правилам партнёра"/>
+<rect id="block-046" class="comment-target block-target" data-label="Дослать оценку в банк" x="13030" y="1227" width="210" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Дослать оценку в банк"/>
+<rect id="block-047" class="comment-target block-target" data-label="Запросить оценку по правилам банка" x="11990" y="946" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Запросить оценку по правилам банка"/>
+<rect id="block-048" class="comment-target block-target" data-label="Обработать ответ по правилам банка" x="12730" y="946" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Обработать ответ по правилам банка"/>
+<rect id="block-049" class="comment-target block-target" data-label="Получить данные звонка" x="12390" y="1017" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить данные звонка"/>
+<rect id="block-050" class="comment-target block-target" data-label="Получить оценку от партнёра" x="13255" y="1017" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Получить оценку от партнёра"/>
+<rect id="block-051" class="comment-target block-target" data-label="Завершить обращение" x="11780" y="191" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Завершить обращение"/>
+<rect id="block-052" class="comment-target block-target" data-label="Оценить консультацию банка" x="12410" y="67" width="200" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Оценить консультацию банка"/>
+<rect id="block-053" class="comment-target block-target" data-label="Оценить консультацию партнёра" x="12580" y="191" width="220" height="66" rx="11" tabindex="0" role="button" aria-label="Обсудить: Оценить консультацию партнёра"/>
+<rect id="block-054" class="comment-target block-target" data-label="Сверить время звонка с графиком партнёра" x="1505" y="443" width="220" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Сверить время звонка с графиком партнёра"/>
+<rect id="block-055" class="comment-target block-target" data-label="Проверить линию трансфера" x="1900" y="443" width="220" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Проверить линию трансфера"/>
+<rect id="block-056" class="comment-target block-target" data-label="Сообщить о недоступности линии и дать прямые контакты" x="2540" y="423" width="270" height="44" rx="10" tabindex="0" role="button" aria-label="Обсудить: Сообщить о недоступности линии и дать прямые контакты"/>
+<rect id="block-057" class="comment-target block-target" data-label="Назвать часы работы и предложить выбор" x="1880" y="526" width="250" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Назвать часы работы и предложить выбор"/>
+<rect id="block-058" class="comment-target block-target" data-label="Получить ответ клиента" x="2250" y="526" width="180" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Получить ответ клиента"/>
+<rect id="block-059" class="comment-target block-target" data-label="Сообщить контакты партнёра" x="2610" y="526" width="210" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Сообщить контакты партнёра"/>
+<rect id="block-060" class="comment-target block-target" data-label="Услышать сообщение бота" x="1810" y="152" width="230" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Услышать сообщение бота"/>
+<rect id="block-061" class="comment-target block-target" data-label="Выбрать, как связаться с партнёром" x="2220" y="152" width="210" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Выбрать, как связаться с партнёром"/>
+<rect id="block-062" class="comment-target block-target" data-label="Попросить контакты" x="2600" y="152" width="190" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Попросить контакты"/>
+<rect id="block-063" class="comment-target block-target" data-label="Получить контакты партнёра" x="2860" y="152" width="190" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Получить контакты партнёра"/>
+<rect id="block-064" class="comment-target block-target" data-label="Выбрать звонок позже" x="2620" y="216" width="210" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Выбрать звонок позже"/>
+<rect id="block-065" class="comment-target block-target" data-label="Дождаться перевода" x="6050" y="84" width="220" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Дождаться перевода"/>
+<rect id="block-066" class="comment-target block-target" data-label="Получить прямой номер и часы работы" x="6630" y="193" width="230" height="62" rx="10" tabindex="0" role="button" aria-label="Обсудить: Получить прямой номер и часы работы"/>
+<rect id="block-067" class="comment-target block-target" data-label="Сообщить прямой номер партнёра и часы работы" x="6510" y="734" width="250" height="54" rx="10" tabindex="0" role="button" aria-label="Обсудить: Сообщить прямой номер партнёра и часы работы"/></g>
+<g id="bot-question" class="review-trigger" role="button" tabindex="0" aria-label="Открыть вопрос к команде ботов" aria-haspopup="dialog" aria-controls="bot-question-dialog">
+ <circle cx="1382" cy="459" r="13"/>
+ <text x="1382" y="459" text-anchor="middle" dominant-baseline="central" aria-hidden="true">?</text>
+</g>
+<g class="review-trigger" role="button" tabindex="0" aria-label="Открыть вопрос о составе данных трансфера" aria-haspopup="dialog" aria-controls="data-question-dialog"><circle cx="5912" cy="864" r="13"/><text x="5912" y="864" text-anchor="middle" dominant-baseline="central" aria-hidden="true">?</text></g>
+<g class="review-trigger" role="button" tabindex="0" aria-label="Открыть вопрос о выборе способа перевода" aria-haspopup="dialog" aria-controls="segment-question-dialog"><circle cx="6010" cy="876" r="13"/><text x="6010" y="876" text-anchor="middle" dominant-baseline="central" aria-hidden="true">?</text></g>
+<g class="review-trigger" role="button" tabindex="0" aria-label="Открыть вопрос о контексте для бота" aria-haspopup="dialog" aria-controls="return-bot-dialog">
+ <circle cx="10545" cy="449" r="13"/><text x="10545" y="449" text-anchor="middle" dominant-baseline="central" aria-hidden="true">?</text>
+</g>
+<g class="review-trigger" role="button" tabindex="0" aria-label="Открыть вопрос к VoC-платформе и КО" aria-haspopup="dialog" aria-controls="voc-question-dialog">
+ <circle cx="12196" cy="953" r="13"/><text x="12196" y="953" text-anchor="middle" dominant-baseline="central" aria-hidden="true">?</text>
+</g>
+<g id="sfa-demo-trigger" class="review-trigger screen-trigger" role="button" tabindex="0" aria-label="Открыть демо оформления трансфера в SFA-Call" aria-haspopup="dialog" aria-controls="sfa-screens-dialog">
+ <title>Открыть демо SFA-Call</title>
+ <rect x="5738" y="702" width="154" height="27" rx="6" class="sfa-demo-button"/>
+ <path d="M5750 709H5763V718H5750Z M5753 722H5760 M5756.5 718V722" aria-hidden="true"/>
+ <text x="5833" y="716" text-anchor="middle" dominant-baseline="central" class="sfa-demo-label" aria-hidden="true">Открыть демо</text>
+</g>
+</svg>
+ </div>
+ <div class="legend">
+  <span class="key"><i class="sample" aria-hidden="true"></i>Ход процесса внутри участника</span>
+  <span class="key"><i class="sample dashed" aria-hidden="true"></i>Сообщение или вызов между участниками</span>
+  <span class="key"><i class="sample incoming" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path class="handset incoming" d="M7.1 3.6 9.5 8a1 1 0 0 1-.2 1.2l-1.6 1.6a13 13 0 0 0 5.5 5.5l1.6-1.6a1 1 0 0 1 1.2-.2l4.4 2.4a1 1 0 0 1 .5 1l-.5 2a1.5 1.5 0 0 1-1.5 1.1C10.1 20.4 3.6 13.9 3 5.1A1.5 1.5 0 0 1 4.1 3.6l2-.5a1 1 0 0 1 1 .5Z"/></svg></i>Светлая трубка — приём звонка или ответа</span>
+  <span class="key"><i class="sample grey" aria-hidden="true"></i>Вход зависит от сегмента</span>
+  <span class="key"><i class="sample review" aria-hidden="true"></i>Открытый вопрос к блоку</span>
+  <span class="key"><i class="sample screen" aria-hidden="true"></i>Путь оператора в SFA-Call</span>
+  <span class="key"><span aria-hidden="true">↪</span>Переход к событию с той же подписью</span>
+ </div>
+</section>
+<section class="panel questions" aria-labelledby="questions-title">
+ <h2 id="questions-title">Что нужно решить</h2>
+ <ol>
+  <li><strong>Что считать согласием на перевод?</strong><p>Как бот поступает при молчании, неразборчивом ответе или фразе «ну не знаю»? Сколько раз он повторяет вопрос и куда направляет вызов после этого?</p></li>
+  <li><strong>Что происходит, если перевод не удался?</strong><p>Как банк узнаёт, что вызов попал в очередь партнёра? Куда направить клиента, если линия закрыта, перевод оборвался или очередь слишком длинная?</p></li>
+  <li><strong>Что передаёт голосовой бот вместе со звонком?</strong><p>Для ветки голосового бота нужно определить, сможет ли партнёр получить тему или краткое резюме вопроса. В ветке SFA-Call вопрос заполняет оператор банка.</p></li>
+  <li><strong>Куда в банке попадёт клиент, отказавшийся от перевода?</strong><p>В общую очередь банка или на линию своего сегмента? Увидит ли банковский оператор причину звонка и факт отказа?</p></li>
+ </ol>
+ <p class="scope">К оператору банка направляются звонки без голосового бота, с банковским или нераспознанным вопросом, по просьбе клиента и после отказа от перевода партнёру.</p>
+</section>
+</main>
+<dialog id="bot-question-dialog" class="review-dialog" aria-labelledby="bot-question-title">
+ <h2 id="bot-question-title">Вопрос к команде ботов</h2>
+ <p>Какие темы голосовой бот надёжно распознаёт и по каким из них может сразу предложить перевод партнёру?</p>
+ <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+</dialog>
+<dialog id="data-question-dialog" class="review-dialog" aria-labelledby="data-question-dialog-title">
+ <h2 id="data-question-dialog-title">Данные трансфера</h2>
+ <p>Оператор указывает вопрос клиента. SFA-Call автоматически добавляет ID звонка и параметры клиента. Какие параметры нужно согласовать с каждым партнёром?</p>
+ <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+</dialog>
+<dialog id="segment-question-dialog" class="review-dialog" aria-labelledby="segment-question-dialog-title">
+ <h2 id="segment-question-dialog-title">Способ перевода</h2>
+ <p>Для каких сегментов звонок переводим напрямую, а для каких оператор сначала дозванивается до партнёра и только после успешного соединения переводит клиента?</p>
+ <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+</dialog>
+<dialog id="sfa-screens-dialog" class="review-dialog sfa-preview" aria-labelledby="sfa-screens-title">
+ <div class="sfa-preview-header">
+  <h2 id="sfa-screens-title">Оформить трансфер в SFA-Call</h2>
+  <form method="dialog"><button type="submit" class="sfa-close" aria-label="Закрыть путь оператора">×</button></form>
+ </div>
+ <div id="sfa-directory-launch">
+  <button id="sfa-open-directory" type="button" class="sfa-directory-icon" aria-controls="sfa-directory" autofocus>
+   <img src="data:image/webp;base64,UklGRsoDAABXRUJQVlA4WAoAAAAgAAAAXgAAZAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg3AEAALAOAJ0BKl8AZQA+aSqQRaQioZvJ1RhABoS0gABU6sTOuW5cN91kwM+Bop1UdS6ffme3/TMea6PiPNC3gCtSDQ8iCDMacG3O62oztdEUGF+RzakDkKv+JCxCpx25DgiFEtuudU4AjTY+/60cE30+5WZGXasXh6qeaSdduT0FgAD+/uwQXm6xPXFmTz26UgHA2/1QbVo+KKu7QZOjTojubXl7SdHyf44cU00jTyo4K1Ro8gROT30vHQbgSZN1NsQqRznsUnMlmk78bx9s7M5P4sOvs94GO/RZzDy4GUCpZlabz5Q20pqq9em+Ba50BH5TonAwJtPC4758+7ca4mF/KK++fHVDnTX1uObPoIMrtBNleYgEyXxIKbPJ6yVAA9QveEuK5lpaFhbg+T5XFHYY8zwF/qIuI+/oCJ41+x5/BZs7aR04UHku1gjNgU9zC5NpdngSBDlECE6iaUQeEz3lruzNnq25JsVIxv9HRIJT2vHGh16A4KtQHr4V+liEX74sDZjSOAPAEKvYs0Qf8b4A8s+6E7H1InuBVT/soDEfrhXTyad2NyHXqmpd/kmx+Pl1yNWKzTnl2Ax223XRcUgWe08HGYeMxsqtMzOWol8p2MMJXQOwH8+0KZTAAAAA" width="95" height="101" alt="">
+   <span>Открыть телефонный справочник</span>
+  </button>
+ </div>
+ <div id="sfa-directory" hidden>
+  <div class="sfa-directory-screen">
+   <img class="sfa-directory-capture" src="data:image/webp;base64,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" width="402" height="253" alt="Телефонный справочник SFA-Call с кнопкой поиска и существующими направлениями">
+   <div class="sfa-directory-extension">
+    <article class="sfa-directory-row">
+     <strong>АльфаСтрахование</strong>
+     <button id="sfa-start-transfer" class="sfa-transfer-button" type="button" aria-haspopup="dialog" aria-controls="sfa-question-dialog">Перевести <span aria-hidden="true">➜</span></button>
+    </article>
+   </div>
+  </div>
+  <p id="sfa-question-status" class="sfa-question-status" role="status" hidden></p>
+  <button id="sfa-directory-back" type="button">Назад</button>
+ </div>
+</dialog>
+<dialog id="sfa-question-dialog" class="review-dialog sfa-question-dialog" aria-labelledby="sfa-question-title">
+ <h2 id="sfa-question-title">Перевод в АльфаСтрахование</h2>
+ <form id="sfa-question-form" method="dialog">
+  <label for="sfa-client-question">Вопрос клиента</label>
+  <textarea id="sfa-client-question" name="question" rows="4" placeholder="Кратко опиши, с чем обратился клиент" required autofocus></textarea>
+  <div class="sfa-question-actions">
+   <button id="sfa-cancel-question" type="button">Отмена</button>
+   <button type="submit" class="sfa-primary">Сохранить вопрос</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="return-bot-dialog" class="review-dialog" aria-labelledby="return-bot-title">
+ <h2 id="return-bot-title">Возврат звонка на голосового бота</h2>
+ <p>Какие банковские вопросы бот может обработать из переданного контекста и в каком виде партнёру нужно передавать вопрос клиента?</p>
+ <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+</dialog>
+<dialog id="voc-question-dialog" class="review-dialog" aria-labelledby="voc-question-title">
+ <h2 id="voc-question-title">Вопрос к VoC-платформе и КО</h2>
+ <p>Как согласовать два запроса оценки: отправлять их одновременно или разнести по времени? Пока банк и партнёр каждый отправляют свой запрос по своим правилам.</p>
+ <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+</dialog>
+<script>
+for (const trigger of document.querySelectorAll('.review-trigger')) {
+  const dialog = document.getElementById(trigger.getAttribute('aria-controls'));
+  const open = () => {
+    if (!dialog.open) dialog.showModal();
+  };
+  trigger.addEventListener('click', open);
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      open();
+    }
+  });
+  dialog.addEventListener('close', () => trigger.focus());
+}
+
+const sfaPreview = document.getElementById('sfa-screens-dialog');
+const sfaDirectoryLaunch = document.getElementById('sfa-directory-launch');
+const sfaDirectory = document.getElementById('sfa-directory');
+const sfaOpenDirectory = document.getElementById('sfa-open-directory');
+const sfaStartTransfer = document.getElementById('sfa-start-transfer');
+const sfaQuestionDialog = document.getElementById('sfa-question-dialog');
+const sfaQuestionForm = document.getElementById('sfa-question-form');
+const sfaClientQuestion = document.getElementById('sfa-client-question');
+const sfaQuestionStatus = document.getElementById('sfa-question-status');
+let savedSfaQuestion = '';
+
+function showSfaDirectory(visible) {
+  sfaDirectory.hidden = !visible;
+  sfaDirectoryLaunch.hidden = visible;
+}
+
+sfaOpenDirectory.addEventListener('click', () => {
+  showSfaDirectory(true);
+  sfaStartTransfer.focus();
+});
+document.getElementById('sfa-directory-back').addEventListener('click', () => {
+  showSfaDirectory(false);
+  sfaOpenDirectory.focus();
+});
+sfaPreview.addEventListener('close', () => showSfaDirectory(false));
+
+sfaStartTransfer.addEventListener('click', () => {
+  sfaClientQuestion.value = savedSfaQuestion;
+  sfaClientQuestion.setCustomValidity('');
+  sfaQuestionDialog.showModal();
+});
+sfaClientQuestion.addEventListener('input', () => sfaClientQuestion.setCustomValidity(''));
+document.getElementById('sfa-cancel-question').addEventListener('click', () => sfaQuestionDialog.close());
+sfaQuestionDialog.addEventListener('close', () => sfaStartTransfer.focus());
+
+sfaQuestionForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const question = sfaClientQuestion.value.trim();
+  if (!question) {
+    sfaClientQuestion.setCustomValidity('Заполни вопрос клиента.');
+    sfaClientQuestion.reportValidity();
+    return;
+  }
+  savedSfaQuestion = question;
+  sfaQuestionStatus.textContent = 'Вопрос заполнен.';
+  sfaQuestionStatus.hidden = false;
+  sfaQuestionDialog.close();
+});
+
+const viewport = document.getElementById('viewport');
+const diagram = document.getElementById('diagram');
+const scale = document.getElementById('scale');
+const smaller = document.getElementById('smaller');
+const larger = document.getElementById('larger');
+const fit = document.getElementById('fit');
+const baseWidth = diagram.viewBox.baseVal.width;
+const pan = document.getElementById('pan');
+const panBar = document.getElementById('pan-bar');
+const pinnedLanes = document.getElementById('pinned-lanes');
+const actual = document.getElementById('actual');
+let zoom = 1;
+const minZoom = 0.25;
+function syncPan() {
+  const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+  pan.max = maxScroll;
+  pan.value = Math.round(viewport.scrollLeft);
+  panBar.hidden = maxScroll === 0;
+  pinnedLanes.hidden = viewport.scrollLeft <= 0 || maxScroll === 0;
+}
+pan.addEventListener('input', () => { viewport.scrollLeft = Number(pan.value); syncPan(); });
+viewport.addEventListener('scroll', syncPan, { passive: true });
+const maxZoom = 2;
+
+function renderZoom() {
+  const ratio = zoom ?? viewport.clientWidth / baseWidth;
+  diagram.style.width = zoom === null ? '100%' : Math.round(baseWidth * ratio) + 'px';
+  pinnedLanes.style.setProperty('--pin-width', (98 * ratio) + 'px');
+  scale.value = Math.round(ratio * 100) + '%';
+  smaller.disabled = ratio <= minZoom;
+  larger.disabled = ratio >= maxZoom;
+  syncPan();
+}
+
+function changeZoom(factor) {
+  const current = zoom ?? viewport.clientWidth / baseWidth;
+  const center = (viewport.scrollLeft + viewport.clientWidth / 2) / current;
+  zoom = Math.min(maxZoom, Math.max(minZoom, current * factor));
+  renderZoom();
+  viewport.scrollLeft = center * zoom - viewport.clientWidth / 2;
+  syncPan();
+}
+
+larger.addEventListener('click', () => changeZoom(1.25));
+smaller.addEventListener('click', () => changeZoom(0.8));
+actual.addEventListener('click', () => {
+  const current = zoom ?? viewport.clientWidth / baseWidth;
+  changeZoom(1 / current);
+});
+fit.addEventListener('click', () => {
+  zoom = null;
+  renderZoom();
+  viewport.scrollLeft = 0;
+  syncPan();
+});
+window.addEventListener('resize', renderZoom);
+renderZoom();
+</script>
+<dialog id="review-dialog" class="review-sheet" aria-labelledby="review-title">
+ <div class="review-sheet-head"><h2 id="review-title">Комментарии</h2><form method="dialog"><button type="submit" class="review-close" aria-label="Закрыть">×</button></form></div>
+ <div id="review-content"></div>
+ <p id="review-status" role="status"></p>
+</dialog>
+<dialog id="review-login" class="review-sheet login-sheet" aria-labelledby="review-login-title">
+ <div class="review-sheet-head"><h2 id="review-login-title">Вход для комментариев</h2><form method="dialog"><button type="submit" class="review-close" aria-label="Закрыть">×</button></form></div>
+ <form id="review-login-form">
+  <label for="review-email">Электронная почта</label>
+  <input id="review-email" type="email" autocomplete="email" required>
+  <button type="submit">Получить ссылку для входа</button>
+ </form>
+ <p id="review-login-status" role="status"></p>
+</dialog>
+<script type="module" src="review.js"></script>
+</body>
+</html>
