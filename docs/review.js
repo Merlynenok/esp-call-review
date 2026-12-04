@@ -6,6 +6,7 @@ const content = byId('review-content');
 const status = byId('review-status');
 const identity = byId('review-identity');
 const targetMap = new Map([...document.querySelectorAll('.comment-target')].map(el => [el.id, el]));
+const retiredTargets = new Map(Object.entries(JSON.parse(byId('retired-review-elements')?.textContent ?? '{}')));
 const demo = !settings.supabaseUrl || !settings.publishableKey;
 const demoComments = [];
 const nameStorageKey = 'esp-review-comment-author-v2';
@@ -30,7 +31,7 @@ function checked(result) {
   return result.data;
 }
 function nameFor(id) {
-  return targetMap.get(id)?.dataset.label ?? id;
+  return targetMap.get(id)?.dataset.label ?? retiredTargets.get(id) ?? id;
 }
 function when(value) {
   return new Date(value).toLocaleString('ru-RU');
@@ -41,6 +42,10 @@ function mark(id) {
   marked?.classList.add('review-selected');
 }
 function jump(id) {
+  if (retiredTargets.has(id)) {
+    show({ mode: 'thread', id });
+    return;
+  }
   if (!targetMap.has(id)) return;
   if (sheet.open) sheet.close();
   mark(id);
@@ -56,7 +61,7 @@ function goToLink(event, id) {
   jump(id);
 }
 function anchor(id) {
-  const node = el('a', 'Показать на схеме');
+  const node = el('a', retiredTargets.has(id) ? 'Открыть архивное обсуждение' : 'Показать на схеме');
   node.className = 'review-link';
   node.href = '#' + id;
   node.addEventListener('click', event => goToLink(event, id));
@@ -229,15 +234,18 @@ async function show(next) {
         const section = el('section');
         section.className = 'review-thread';
         section.append(el('h3', nameFor(id)), anchor(id), threadList(id, next));
-        section.append(action('Открыть обсуждение', () => show({ mode:'thread', id })));
+        if (!retiredTargets.has(id)) section.append(action('Открыть обсуждение', () => show({ mode:'thread', id })));
         content.append(section);
       }
     } else {
       mark(next.id);
       const nav = el('div');
       nav.className = 'review-nav';
-      nav.append(anchor(next.id), action('Все комментарии', () => show({ mode:'all' })));
-      content.append(nav, commentForm(next.id, next.reply), threadList(next.id, { mode: 'thread', id: next.id }));
+      if (!retiredTargets.has(next.id)) nav.append(anchor(next.id));
+      nav.append(action('Все комментарии', () => show({ mode:'all' })));
+      content.append(nav);
+      if (retiredTargets.has(next.id)) content.append(el('p', 'Элемент убран из текущей схемы. Обсуждение сохранено.'));
+      content.append(commentForm(next.id, next.reply), threadList(next.id, { mode: 'thread', id: next.id }));
       if (!comments.some(row => row.target_key === next.id)) content.append(el('p', 'Комментариев пока нет.'));
     }
     status.textContent = '';
@@ -284,7 +292,7 @@ try {
     identity.textContent = 'Для комментария укажи имя. Все комментарии видны участникам по ссылке.';
     recordVisit();
   }
-  const openFragment = () => { const id = fragment(); if (targetMap.has(id)) jump(id); };
+  const openFragment = () => { const id = fragment(); if (targetMap.has(id) || retiredTargets.has(id)) jump(id); };
   addEventListener('hashchange', openFragment);
   addEventListener('popstate', openFragment);
   requestAnimationFrame(openFragment);
