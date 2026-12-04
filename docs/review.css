@@ -13,8 +13,7 @@
 .review-thread{padding:12px 0;border-top:1px solid var(--border)}.review-thread h3{margin:0 0 8px;font-size:16px}
 .review-comment{padding:9px 10px;margin:6px 0;border-left:2px solid #c8d8ec;background:#f7f9fd}
 .review-comment p{white-space:pre-wrap;overflow-wrap:anywhere}.review-comment time{color:var(--muted);font-size:12px;margin-left:8px}
-.review-replies{padding-left:12px}.review-link{color:#174a93}.review-form,#review-login-form{display:grid;gap:7px;margin:14px 0}
-.review-form textarea,.review-form input,#review-email{font:inherit;padding:8px;border:1px solid #8d9bb0;border-radius:6px;width:100%;box-sizing:border-box}
-.review-form button,#review-login-form button{justify-self:start}.review-form textarea{resize:vertical}
-.login-sheet{width:min(440px,calc(100% - 24px))}
+.review-replies{padding-left:12px}.review-link{color:#174a93}.review-form{display:grid;gap:7px;margin:14px 0}
+.review-form textarea,.review-form input{font:inherit;padding:8px;border:1px solid #8d9bb0;border-radius:6px;width:100%;box-sizing:border-box}
+.review-form button{justify-self:start}.review-form textarea{resize:vertical}
 @media print{.review-bar{display:none}}

@@ -2,7 +2,6 @@ import { settings } from './review-config.js';
 
 const byId = id => document.getElementById(id);
 const sheet = byId('review-dialog');
-const login = byId('review-login');
 const content = byId('review-content');
 const status = byId('review-status');
 const identity = byId('review-identity');
@@ -10,7 +9,7 @@ const targetMap = new Map([...document.querySelectorAll('.comment-target')].map(
 const demo = !settings.supabaseUrl || !settings.publishableKey;
 const demoComments = [];
 const visitId = globalThis.crypto?.randomUUID?.();
-let db, user, owner = false, comments = [], view, marked, requestId = 0, pendingVisit = false;
+let db, authorSession, comments = [], marked, requestId = 0;
 
 function el(tag, value) {
   const node = document.createElement(tag);
@@ -46,8 +45,7 @@ function jump(id) {
   marked.focus({ preventScroll: true });
 }
 function fragment() {
-  const [id, comment] = location.hash.slice(1).split(':');
-  return { id, comment };
+  return location.hash.slice(1).split(':')[0];
 }
 function goToLink(event, id) {
   event.preventDefault();
@@ -101,11 +99,12 @@ function commentForm(id, parent) {
   const form = el('form');
   form.className = 'review-form';
   if (parent) form.append(el('strong', 'Ответ для ' + parent.author_name));
+  const savedName = localStorage.getItem('esp-review-display-name') ?? '';
   const person = el('input');
   person.maxLength = 80;
   person.required = true;
   person.autocomplete = 'name';
-  person.value = localStorage.getItem('esp-review-display-name') ?? '';
+  person.value = savedName;
   const message = el('textarea');
   message.required = true;
   message.rows = 3;
@@ -115,6 +114,13 @@ function commentForm(id, parent) {
   const messageLabel = el('label', 'Комментарий');
   messageLabel.append(message);
   const submit = el('button', parent ? 'Отправить ответ' : 'Оставить комментарий');
+  if (savedName) {
+    personLabel.hidden = true;
+    form.append(el('span', 'Автор: ' + savedName), action('Сменить имя', () => {
+      personLabel.hidden = false;
+      person.focus();
+    }));
+  }
   form.append(personLabel, messageLabel, submit);
   if (parent) form.append(action('Отменить ответ', () => show({ mode: 'thread', id })));
   form.addEventListener('submit', async event => {
@@ -127,6 +133,7 @@ function commentForm(id, parent) {
         demoComments.push({ id: crypto.randomUUID(), target_key: id, parent_id: parent?.id ?? null,
           author_name: author, body, created_at: new Date().toISOString() });
       } else {
+        await prepareAuthor();
         checked(await db.rpc('esp_review_post', {
           p_target: id, p_parent: parent?.id ?? null, p_name: author, p_body: body,
         }));
@@ -141,79 +148,50 @@ function commentForm(id, parent) {
 }
 
 async function show(next) {
-  if (next.mode === 'history' && !owner) return;
-  view = next;
   const currentRequest = ++requestId;
   status.textContent = 'Загрузка…';
   content.replaceChildren();
-  byId('review-title').textContent = next.mode === 'all' ? 'Все комментарии'
-    : next.mode === 'history' ? 'История просмотров' : nameFor(next.id);
+  byId('review-title').textContent = next.mode === 'all' ? 'Все комментарии' : nameFor(next.id);
   if (!sheet.open) sheet.showModal();
   try {
-    if (next.mode === 'history') {
-      const rows = checked(await db.rpc('esp_review_visit_history', { p_before: next.before?.viewed_at ?? null, p_before_id: next.before?.id ?? null }));
-      if (currentRequest !== requestId) return;
-      const list = el('ol');
-      for (const row of rows) list.append(el('li', when(row.viewed_at) + ' · ' + (row.signed_in ? 'После входа' : 'Гость')));
-      content.append(rows.length ? list : el('p', 'Просмотров пока нет.'));
-      if (rows.length === 100) content.append(action('Более ранние просмотры', () => show({ mode:'history', before: rows.at(-1) })));
-    } else {
-      const rows = await loadComments();
-      if (currentRequest !== requestId) return;
-      comments = rows;
-      if (next.mode === 'all') {
-        const ids = [...new Set(rows.map(row => row.target_key))];
-        if (!ids.length) content.append(el('p', 'Комментариев пока нет.'));
-        for (const id of ids) {
-          const section = el('section');
-          section.className = 'review-thread';
-          section.append(el('h3', nameFor(id)), anchor(id), threadList(id));
-          section.append(action('Открыть обсуждение', () => show({ mode:'thread', id })));
-          content.append(section);
-        }
-      } else {
-        mark(next.id);
-        const nav = el('div');
-        nav.className = 'review-nav';
-        nav.append(anchor(next.id), action('Все комментарии', () => show({ mode:'all' })));
-        content.append(nav, threadList(next.id));
-        if (!comments.some(row => row.target_key === next.id)) content.append(el('p', 'Комментариев пока нет.'));
-        if (demo || user) content.append(commentForm(next.id, next.reply));
-        else content.append(action('Войти, чтобы написать', openLogin));
+    const rows = await loadComments();
+    if (currentRequest !== requestId) return;
+    comments = rows;
+    if (next.mode === 'all') {
+      const ids = [...new Set(rows.map(row => row.target_key))];
+      if (!ids.length) content.append(el('p', 'Комментариев пока нет.'));
+      for (const id of ids) {
+        const section = el('section');
+        section.className = 'review-thread';
+        section.append(el('h3', nameFor(id)), anchor(id), threadList(id));
+        section.append(action('Открыть обсуждение', () => show({ mode:'thread', id })));
+        content.append(section);
       }
+    } else {
+      mark(next.id);
+      const nav = el('div');
+      nav.className = 'review-nav';
+      nav.append(anchor(next.id), action('Все комментарии', () => show({ mode:'all' })));
+      content.append(nav, threadList(next.id));
+      if (!comments.some(row => row.target_key === next.id)) content.append(el('p', 'Комментариев пока нет.'));
+      content.append(commentForm(next.id, next.reply));
     }
     status.textContent = '';
   } catch (error) {
     if (currentRequest === requestId) status.textContent = error.message || 'Не удалось загрузить данные.';
   }
 }
-function openLogin() {
-  if (demo) return;
-  sessionStorage.setItem('esp-review-return-hash', location.hash);
-  byId('review-login-status').textContent = '';
-  if (!login.open) login.showModal();
-}
-async function setUser(session) {
-  user = session?.user ?? null;
-  owner = false;
-  byId('review-auth').textContent = user ? 'Выйти' : 'Войти';
-  byId('review-history').hidden = true;
-  identity.textContent = user
-    ? 'Ты вошёл. Имя автора отображается вместе с комментарием.'
-    : 'Войти нужно только для публикации. Комментарии видны всем.';
-  if (user) {
-    try { owner = checked(await db.rpc('esp_review_is_owner')) === true; }
-    catch (error) { console.error(error); }
-    byId('review-history').hidden = !owner;
+async function prepareAuthor() {
+  if (authorSession) return;
+  const result = await db.auth.signInAnonymously();
+  if (result.error?.code === 'anonymous_provider_disabled') {
+    throw new Error('Возможность писать комментарии пока не включена владельцем.');
   }
-  if (sheet.open && view) {
-    if (view.mode === 'history' && !owner) sheet.close();
-    else await show(view);
-  }
+  authorSession = checked(result).session;
+  if (!authorSession) throw new Error('Не удалось открыть сессию для комментария.');
 }
 function recordVisit() {
-  if (!visitId || pendingVisit) return;
-  pendingVisit = true;
+  if (!visitId) return;
   db.rpc('esp_review_record_visit', { p_visit: visitId }).then(result => {
     if (result.error) console.error(result.error);
   });
@@ -229,53 +207,24 @@ for (const [id, target] of targetMap) {
   });
 }
 byId('review-all').addEventListener('click', () => show({ mode: 'all' }));
-byId('review-history').addEventListener('click', () => show({ mode: 'history' }));
-byId('review-auth').addEventListener('click', async () => {
-  if (!user) { openLogin(); return; }
-  const result = await db.auth.signOut();
-  if (result.error) identity.textContent = result.error.message;
-});
-byId('review-login-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const response = byId('review-login-status');
-  const submit = event.currentTarget.querySelector('button');
-  submit.disabled = true;
-  response.textContent = 'Отправка…';
-  try {
-    checked(await db.auth.signInWithOtp({
-      email: byId('review-email').value.trim(),
-      options: { emailRedirectTo: location.origin + location.pathname },
-    }));
-    response.textContent = 'Ссылка отправлена. После входа вернись к схеме.';
-  } catch (error) { response.textContent = error.message || 'Не удалось отправить ссылку.'; }
-  finally { submit.disabled = false; }
-});
 
 try {
   if (demo) {
-    byId('review-auth').hidden = true;
     identity.textContent = 'Демо: комментарии доступны в этой вкладке до её закрытия или обновления.';
   } else {
     identity.textContent = 'Подключение…';
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
     db = createClient(settings.supabaseUrl, settings.publishableKey);
-    await setUser(checked(await db.auth.getSession()).session);
-    db.auth.onAuthStateChange((event, session) => {
-      if (event !== 'INITIAL_SESSION') setTimeout(() => setUser(session), 0);
-    });
+    authorSession = checked(await db.auth.getSession()).session;
+    db.auth.onAuthStateChange((_event, session) => { authorSession = session; });
+    identity.textContent = 'Для комментария укажи имя. Все комментарии видны участникам по ссылке.';
     recordVisit();
-    const returnHash = user && sessionStorage.getItem('esp-review-return-hash');
-    if (returnHash) {
-      sessionStorage.removeItem('esp-review-return-hash');
-      history.replaceState(null, '', returnHash);
-    }
   }
-  const openFragment = () => { const { id } = fragment(); if (targetMap.has(id)) jump(id); };
+  const openFragment = () => { const id = fragment(); if (targetMap.has(id)) jump(id); };
   addEventListener('hashchange', openFragment);
   addEventListener('popstate', openFragment);
   requestAnimationFrame(openFragment);
 } catch (error) {
   identity.textContent = 'Хранилище комментариев недоступно. Проверь подключение.';
-  byId('review-auth').disabled = true;
   console.error(error);
 }

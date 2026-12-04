@@ -93,8 +93,6 @@ svg .screen-trigger .sfa-demo-label{fill:#16395f;font-size:12px;font-weight:750;
   <p>Нажми на блок или стрелку, чтобы открыть обсуждение.</p>
   <div class="review-actions">
    <button id="review-all" type="button">Все комментарии</button>
-   <button id="review-history" type="button" hidden>История просмотров</button>
-   <button id="review-auth" type="button">Войти</button>
   </div>
   <p id="review-identity" class="review-note-line" role="status"></p>
  </div>
@@ -1185,15 +1183,6 @@ renderZoom();
  <div class="review-sheet-head"><h2 id="review-title">Комментарии</h2><form method="dialog"><button type="submit" class="review-close" aria-label="Закрыть">×</button></form></div>
  <div id="review-content"></div>
  <p id="review-status" role="status"></p>
-</dialog>
-<dialog id="review-login" class="review-sheet login-sheet" aria-labelledby="review-login-title">
- <div class="review-sheet-head"><h2 id="review-login-title">Вход для комментариев</h2><form method="dialog"><button type="submit" class="review-close" aria-label="Закрыть">×</button></form></div>
- <form id="review-login-form">
-  <label for="review-email">Электронная почта</label>
-  <input id="review-email" type="email" autocomplete="email" required>
-  <button type="submit">Получить ссылку для входа</button>
- </form>
- <p id="review-login-status" role="status"></p>
 </dialog>
 <script type="module" src="review.js"></script>
 </body>
